@@ -11,6 +11,7 @@ from truth_mirror.run_tracker import tracker
 from truth_mirror.model_config import OPENROUTER_VERDICT_FALLBACK
 from truth_mirror.pipeline_status import set_stage
 from truth_mirror.utils import parse_llm_json
+from truth_mirror.security import validate_verdict, escape_html_entities
 try:
     from google.genai import types
 except ImportError:
@@ -163,29 +164,43 @@ CRITICAL REASONING RULES (ALWAYS APPLY):
             if data is None:
                 # TRY GROQ BEFORE OPENROUTER
                 try:
-                    from truth_mirror.groq_router import GROQ_ANALYSIS_PRIMARY, call_groq_with_key_rotation
-                    
-                    groq_payload = {
-                        "model": GROQ_ANALYSIS_PRIMARY,
+                    from truth_mirror.groq_router import (
+                        GROQ_ANALYSIS_PRIMARY,
+                        GROQ_ANALYSIS_FALLBACK_1,
+                        GROQ_ANALYSIS_FALLBACK_2,
+                        GROQ_ANALYSIS_FALLBACK_3,
+                        call_groq_with_model_fallback,
+                    )
+
+                    groq_payload_template = {
                         "messages": [{"role": "user", "content": prompt}],
                         "temperature": 0.1,
-                        "max_tokens": 2048
+                        "max_tokens": 2048,
+                        "response_format": {"type": "json_object"},
                     }
-                    
-                    if "qwen" not in GROQ_ANALYSIS_PRIMARY.lower():
-                        groq_payload["response_format"] = {"type": "json_object"}
-                    
-                    groq_content, groq_status = await asyncio.to_thread(
-                        call_groq_with_key_rotation,
-                        payload=groq_payload,
+
+                    groq_content, groq_status, model_used = await asyncio.to_thread(
+                        call_groq_with_model_fallback,
+                        models=[
+                            GROQ_ANALYSIS_PRIMARY,
+                            GROQ_ANALYSIS_FALLBACK_1,
+                            GROQ_ANALYSIS_FALLBACK_2,
+                            GROQ_ANALYSIS_FALLBACK_3,
+                        ],
+                        payload_template=groq_payload_template,
                         timeout=60,
-                        log_prefix="[VerdictEngine]"
+                        log_prefix="[VerdictEngine]",
                     )
                     if groq_status == "success" and groq_content:
                         data = parse_llm_json(groq_content)
                         if data is not None:
                             logger.info("[VerdictEngine] Groq fallback succeeded.")
-                            tracker.record("verdict_generation", GROQ_ANALYSIS_PRIMARY, "groq", "fallback_used")
+                            tracker.record(
+                                "verdict_generation",
+                                model_used or GROQ_ANALYSIS_PRIMARY,
+                                "groq",
+                                "fallback_used",
+                            )
                         else:
                             logger.warning("[VerdictEngine] JSON parse failed.")
                 except Exception as e:
@@ -249,17 +264,17 @@ CRITICAL REASONING RULES (ALWAYS APPLY):
                     confidence_label = "Low"
                     
                 return IntelligenceVerdict(
-                    verdict=data.get("verdict", "UNVERIFIABLE"),
+                    verdict=validate_verdict(data.get("verdict"), default="UNVERIFIABLE"),
                     confidence=raw_confidence,
                     confidence_label=confidence_label,
-                    one_line_verdict=data.get("one_line_verdict", ""),
-                    full_reasoning=data.get("full_reasoning", ""),
-                    what_is_true=data.get("what_is_true", ""),
-                    what_is_false=data.get("what_is_false", ""),
-                    what_is_unclear=data.get("what_is_unclear", ""),
-                    strongest_evidence_for=data.get("strongest_evidence_for", ""),
-                    strongest_evidence_against=data.get("strongest_evidence_against", ""),
-                    source_quality_note=data.get("source_quality_note", "")
+                    one_line_verdict=escape_html_entities(data.get("one_line_verdict", "")),
+                    full_reasoning=escape_html_entities(data.get("full_reasoning", "")),
+                    what_is_true=escape_html_entities(data.get("what_is_true", "")),
+                    what_is_false=escape_html_entities(data.get("what_is_false", "")),
+                    what_is_unclear=escape_html_entities(data.get("what_is_unclear", "")),
+                    strongest_evidence_for=escape_html_entities(data.get("strongest_evidence_for", "")),
+                    strongest_evidence_against=escape_html_entities(data.get("strongest_evidence_against", "")),
+                    source_quality_note=escape_html_entities(data.get("source_quality_note", ""))
                 )
         except Exception as e:
             logger.error(f"Verdict engine failed entirely: {e}")

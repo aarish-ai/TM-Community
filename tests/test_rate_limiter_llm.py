@@ -10,7 +10,11 @@ def test_sync_llm_limiter():
     duration = time.time() - start
     assert duration >= 2.0, "Second wait should enforce 2.0s delay"
 
-@pytest.mark.asyncio
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+@pytest.mark.anyio
 async def test_async_rate_limiter():
     limiter = AsyncRateLimiter(delay_seconds=0.1)
     start = time.time()

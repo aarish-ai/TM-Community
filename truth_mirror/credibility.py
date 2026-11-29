@@ -17,7 +17,24 @@ class CredibilityRegistry:
 
     @classmethod
     def load(cls, path: str) -> "CredibilityRegistry":
-        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        import tempfile
+        base_dir = Path(__file__).parent.parent.resolve()
+        temp_dir = Path(tempfile.gettempdir()).resolve()
+        target_path = Path(path).resolve()
+
+        in_allowed_scope = False
+        for allowed in [base_dir, temp_dir]:
+            try:
+                target_path.relative_to(allowed)
+                in_allowed_scope = True
+                break
+            except ValueError:
+                pass
+
+        if not in_allowed_scope:
+            raise ValueError(f"Path traversal detected: {path} is outside allowed directories")
+
+        payload = json.loads(target_path.read_text(encoding="utf-8"))
         return cls(
             source_type_defaults=payload.get("source_type_defaults", {}),
             publisher_overrides=payload.get("publisher_overrides", {}),

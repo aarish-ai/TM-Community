@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from typing import List, Optional, Dict
 from dotenv import load_dotenv
 from truth_mirror.rate_limiter import llm_async_limiter
-from truth_mirror.utils import parse_llm_json
+from truth_mirror.utils import parse_llm_json, get_openrouter_referer
+from truth_mirror.security import sanitize_for_prompt
 
 load_dotenv()
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
@@ -125,8 +126,9 @@ async def _call_gemini_async(prompt: str, model: str, timeout: int = 45, session
 
             url = (
                 f"https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{model}:generateContent?key={api_key}"
+                f"{model}:generateContent"
             )
+            headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
             payload = {
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
@@ -136,6 +138,7 @@ async def _call_gemini_async(prompt: str, model: str, timeout: int = 45, session
                 async with session.post(
                     url,
                     json=payload,
+                    headers=headers,
                     timeout=aiohttp.ClientTimeout(total=timeout)
                 ) as resp:
                     if resp.status in (429, 403):
@@ -183,7 +186,7 @@ async def _call_openrouter_async(prompt: str, timeout: int = 30, session: Option
         headers = {
             "Authorization": f"Bearer {OPENROUTER_API_KEY}",
             "Content-Type": "application/json",
-            "HTTP-Referer": "https://truthmirror.app",
+            "HTTP-Referer": get_openrouter_referer(),
             "X-Title": "Truth Mirror",
         }
         payload = {
@@ -233,18 +236,19 @@ async def _call_openrouter_async(prompt: str, timeout: int = 30, session: Option
             await session.close()
 
 
+def _sanitize(text: str) -> str:
+    if not text:
+        return ""
+    escaped = sanitize_for_prompt(text).replace("```", "` ` `")
+    return f"<untrusted_content>{escaped}</untrusted_content>"
+
+
 def _build_single_prompt(article, claim: str) -> str:
     url = article.url_or_id or ""
     title = article.source_title or ""
     snippet = (article.excerpt or "")[:800]
     publisher_hint = getattr(article, 'publisher', '') if hasattr(article, 'publisher') else ''
     meta = get_source_metadata(url, publisher=publisher_hint)
-
-    def _sanitize(text: str) -> str:
-        if not text:
-            return ""
-        escaped = str(text).replace("```", "` ` `")
-        return f"<untrusted_content>{escaped}</untrusted_content>"
 
     safe_claim = _sanitize(claim)
     safe_title = _sanitize(title)
@@ -298,12 +302,6 @@ the claim.
 
 
 def _build_mini_batch_prompt(claim: str, batch: list, temporal_context=None) -> str:
-    def _sanitize(text: str) -> str:
-        if not text:
-            return ""
-        escaped = str(text).replace("```", "` ` `")
-        return f"<untrusted_content>{escaped}</untrusted_content>"
-
     safe_claim = _sanitize(claim)
     articles_text = ""
     for i, article in enumerate(batch, 1):
@@ -562,6 +560,41 @@ class SourceAnalyzer:
         results = _parse_batch_response(content, articles)
         return results if results else None
 
+    def _call_groq_batch_with_fallback(
+        self,
+        claim: str,
+        articles: list,
+        prompt: str,
+    ) -> tuple[list | str | None, str | None]:
+        """Calls Groq batch analysis using model-first key pool routing."""
+        from truth_mirror.groq_router import call_groq_with_model_fallback
+
+        models = [
+            GROQ_ANALYSIS_PRIMARY,
+            GROQ_ANALYSIS_FALLBACK_1,
+            GROQ_ANALYSIS_FALLBACK_2,
+            GROQ_ANALYSIS_FALLBACK_3,
+        ]
+        payload_template = {
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.1,
+            "max_tokens": 2048,
+            "response_format": {"type": "json_object"},
+        }
+        content, status, model_used = call_groq_with_model_fallback(
+            models=models,
+            payload_template=payload_template,
+            timeout=60,
+            log_prefix="[SourceAnalyzer]",
+        )
+        if status == "rate_limited":
+            return "RATE_LIMITED", model_used
+        if status != "success" or content is None:
+            return None, model_used
+
+        results = _parse_batch_response(content, articles)
+        return (results if results else None), model_used
+
     async def _call_gemini_batch_async(self, claim: str, batch: list, prompt: str, session: Optional[aiohttp.ClientSession] = None) -> list | None:
         raw = await _call_gemini_async(prompt, BULK_ANALYSIS_MODEL, timeout=45, session=session)
         if not raw:
@@ -642,66 +675,33 @@ class SourceAnalyzer:
                 
                 result = None
 
-                # ── GROQ PRIMARY (70b) ───────────────────────────────────────────
-                raw = await asyncio.to_thread(
-                    self._call_groq_batch, claim, batch, prompt, GROQ_ANALYSIS_PRIMARY
+                # ── GROQ MODEL-FIRST KEY POOL ───────────────────────────────────
+                raw, model_used = await asyncio.to_thread(
+                    self._call_groq_batch_with_fallback, claim, batch, prompt
                 )
                 if raw == "RATE_LIMITED" or raw is None:
                     status = "rate_limited" if raw == "RATE_LIMITED" else "failed"
-                    tracker.record(f"source_analysis_batch_{batch_num}",
-                                   GROQ_ANALYSIS_PRIMARY, "groq", status)
-                    logger.warning(f"[SourceAnalyzer] Batch {batch_num}/{total_batches}: "
-                                   f"70b {status}. Trying specdec fallback.")
-
-                    # ── GROQ FALLBACK 1 (70b-specdec) ───────────────────────────
-                    raw = await asyncio.to_thread(
-                        self._call_groq_batch, claim, batch, prompt, GROQ_ANALYSIS_FALLBACK_1
+                    tracker.record(
+                        f"source_analysis_batch_{batch_num}",
+                        model_used or GROQ_ANALYSIS_PRIMARY,
+                        "groq",
+                        status,
                     )
-                    if raw == "RATE_LIMITED" or raw is None:
-                        status = "rate_limited" if raw == "RATE_LIMITED" else "failed"
-                        tracker.record(f"source_analysis_batch_{batch_num}",
-                                       GROQ_ANALYSIS_FALLBACK_1, "groq", status)
-                        logger.warning(f"[SourceAnalyzer] Batch {batch_num}/{total_batches}: "
-                                       f"specdec {status}. Trying qwen-2.5-32b fallback.")
-
-                        # ── GROQ FALLBACK 2 (qwen-2.5-32b) ──────────────────────────
-                        raw = await asyncio.to_thread(
-                            self._call_groq_batch, claim, batch, prompt, GROQ_ANALYSIS_FALLBACK_2
-                        )
-                        if raw == "RATE_LIMITED" or raw is None:
-                            status = "rate_limited" if raw == "RATE_LIMITED" else "failed"
-                            tracker.record(f"source_analysis_batch_{batch_num}",
-                                           GROQ_ANALYSIS_FALLBACK_2, "groq", status)
-                            logger.warning(
-                                f"[SourceAnalyzer] Batch {batch_num}/{total_batches}: "
-                                f"qwen-32b {status}. Trying 8b last resort. "
-                                f"QUALITY WARNING: 8b quality is reduced."
-                            )
-
-                            # ── GROQ FALLBACK 3 (8b) ────────────────────────────────
-                            raw = await asyncio.to_thread(
-                                self._call_groq_batch, claim, batch, prompt,
-                                GROQ_ANALYSIS_FALLBACK_3
-                            )
-                            if raw == "RATE_LIMITED" or raw is None:
-                                status = "rate_limited" if raw == "RATE_LIMITED" else "failed"
-                                tracker.record(f"source_analysis_batch_{batch_num}",
-                                               GROQ_ANALYSIS_FALLBACK_3, "groq", status)
-                            elif raw is not None:
-                                tracker.record(f"source_analysis_batch_{batch_num}",
-                                               GROQ_ANALYSIS_FALLBACK_3, "groq", "fallback_used")
-                        elif raw is not None:
-                            tracker.record(f"source_analysis_batch_{batch_num}",
-                                           GROQ_ANALYSIS_FALLBACK_2, "groq", "fallback_used")
-                    elif raw is not None:
-                        tracker.record(f"source_analysis_batch_{batch_num}",
-                                       GROQ_ANALYSIS_FALLBACK_1, "groq", "fallback_used")
-                elif raw is not None:
-                    tracker.record(f"source_analysis_batch_{batch_num}",
-                                   GROQ_ANALYSIS_PRIMARY, "groq", "success")
-                    rate_limiter.record_success("groq")
-
-                if raw and raw != "RATE_LIMITED":
+                    logger.warning(
+                        f"[SourceAnalyzer] Batch {batch_num}/{total_batches}: "
+                        f"all Groq models/keys {status}."
+                    )
+                else:
+                    used_model = model_used or GROQ_ANALYSIS_PRIMARY
+                    rec_status = "success" if used_model == GROQ_ANALYSIS_PRIMARY else "fallback_used"
+                    tracker.record(
+                        f"source_analysis_batch_{batch_num}",
+                        used_model,
+                        "groq",
+                        rec_status,
+                    )
+                    if used_model == GROQ_ANALYSIS_PRIMARY:
+                        rate_limiter.record_success("groq")
                     result = raw
 
                 if result is not None:

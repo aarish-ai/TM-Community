@@ -3,9 +3,13 @@ __pycache__/
 .git/
 .env
 *.pyc
+truth_mirror.db*
 .tm_cache.db*
 .tm_cache.json
 .tm_narrative_history.json
 .tm_vectorstore/
 misc/
 .pytest_cache/
+docs/keys.txt
+scratch/
+*.log

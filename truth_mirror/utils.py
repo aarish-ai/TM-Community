@@ -1,3 +1,4 @@
+import os
 import re
 import json
 import requests
@@ -111,3 +112,9 @@ def clean_html_payload(content: bytes) -> bytes:
     except Exception:
         # Fallback to original content on severe parsing failure
         return content
+
+
+def get_openrouter_referer() -> str:
+    """Return the HTTP-Referer header value for OpenRouter API requests."""
+    return os.environ.get("APP_REFERER", "https://truth-mirror.net")
+

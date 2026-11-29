@@ -102,7 +102,8 @@ def test_c3_high_concurrency_session_reuse():
         mock_session = MagicMock(spec=aiohttp.ClientSession)
         mock_session.post = MagicMock(return_value=MockPostContext())
 
-        with patch("truth_mirror.key_rotator.get_current_key", return_value="fake_key"):
+        with patch("truth_mirror.key_rotator.get_current_key", return_value="fake_key"), \
+             patch("truth_mirror.source_analyzer.llm_async_limiter.wait", new=AsyncMock()):
             tasks = [
                 _call_gemini_async(f"prompt {i}", "gemini-2.5-flash", session=mock_session)
                 for i in range(50)

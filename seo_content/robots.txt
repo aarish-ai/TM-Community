@@ -1,0 +1,65 @@
+# Truth Mirror - https://truth-mirror.net
+# Autonomous Geopolitical Intelligence Engine
+# Crawler Directives & AI Search Bot Access (RFC 9309 Compliant)
+
+# ==============================================================================
+# Search Engines & Modern AI Retrieval Agents
+# ==============================================================================
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: Applebot
+User-agent: DuckDuckBot
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Applebot-Extended
+User-agent: Meta-ExternalAgent
+User-agent: Cohere-ai
+User-agent: Diffbot
+User-agent: Bytespider
+User-agent: CCBot
+
+# Public content routes allowed for indexing and AI grounding
+Allow: /
+Allow: /help
+Allow: /privacy
+Allow: /claim/
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /static/
+Allow: /sitemap.xml
+
+# Protected private routes and dynamic query search states
+Disallow: /api/
+Disallow: /admin
+Disallow: /login
+Disallow: /static/login.html
+Disallow: /app?*claim=
+
+# ==============================================================================
+# Default Directives for All Other Crawlers
+# ==============================================================================
+User-agent: *
+Allow: /
+Allow: /help
+Allow: /privacy
+Allow: /claim/
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /static/
+Allow: /sitemap.xml
+Disallow: /api/
+Disallow: /admin
+Disallow: /login
+Disallow: /static/login.html
+Disallow: /app?*claim=
+
+# ==============================================================================
+# XML Sitemap Index
+# ==============================================================================
+Sitemap: https://truth-mirror.net/sitemap.xml

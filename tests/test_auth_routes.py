@@ -16,7 +16,7 @@ def app_instance(tmp_path, mock_send_email):
     db_file = str(tmp_path / "test_routes.db")
     test_app = create_app(
         db_path=db_file,
-        test_config={"TESTING": True, "RATELIMIT_ENABLED": False},
+        test_config={"TESTING": True, "RATELIMIT_ENABLED": False, "SEED_TEST_USERS": True},
     )
     return test_app
 
@@ -255,5 +255,27 @@ def test_app_seeds_when_env_flag_set(tmp_path, monkeypatch):
         assert test_user is not None
     finally:
         conn.close()
+
+
+def test_logout_revokes_session(client):
+    login_resp = client.post(
+        "/api/login",
+        json={"email": "test@truthmirror.ai", "password": "truthmirror26"},
+    )
+    token = login_resp.get_json()["token"]
+
+    # Validate works before logout
+    resp_before = client.get("/api/validate", headers={"Authorization": f"Bearer {token}"})
+    assert resp_before.status_code == 200
+
+    # Logout
+    logout_resp = client.post("/api/logout", headers={"Authorization": f"Bearer {token}"})
+    assert logout_resp.status_code == 200
+    assert logout_resp.get_json().get("status") == "logged_out"
+
+    # Validate fails after logout
+    resp_after = client.get("/api/validate", headers={"Authorization": f"Bearer {token}"})
+    assert resp_after.status_code == 401
+
 
 

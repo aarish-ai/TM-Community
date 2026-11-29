@@ -22,7 +22,7 @@ def get_gemini_embedding(text: str) -> Optional[List[float]]:
                 logger.warning("[Embeddings] Still no key after rotation. Returning None.")
                 return None
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key={api_key}"
+        url = "https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent"
         payload = {
             "content": {
                 "parts": [
@@ -31,7 +31,12 @@ def get_gemini_embedding(text: str) -> Optional[List[float]]:
             }
         }
         try:
-            response = requests.post(url, json=payload, headers={"Content-Type": "application/json"}, timeout=20)
+            response = requests.post(
+                url,
+                json=payload,
+                headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+                timeout=20
+            )
             if response.status_code in (429, 403):
                 logger.warning(f"[Embeddings] HTTP {response.status_code} on attempt {attempt+1}. Rotating key and retrying.")
                 rotate_gemini_key()

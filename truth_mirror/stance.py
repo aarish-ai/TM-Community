@@ -87,7 +87,7 @@ Do not include any explanation or additional text.
                 if not api_key:
                     break
 
-            gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+            gemini_url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
             gemini_payload = {
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {
@@ -96,7 +96,12 @@ Do not include any explanation or additional text.
                 }
             }
             try:
-                response = requests.post(gemini_url, json=gemini_payload, headers={"Content-Type": "application/json"}, timeout=20)
+                response = requests.post(
+                    gemini_url,
+                    json=gemini_payload,
+                    headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+                    timeout=20
+                )
                 if response.status_code in (429, 403):
                     wait_time = (2 ** attempt) + 1
                     logger.warning(f"[StanceAnalyzer] Rate limited/forbidden ({response.status_code}). Rotating key and retrying in {wait_time}s.")

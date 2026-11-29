@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from truth_mirror.credibility import CredibilityRegistry
@@ -40,9 +40,11 @@ def _recency_score(date_text: str) -> float:
     try:
         dt = datetime.fromisoformat(date_text.replace('Z', '+00:00'))
     except ValueError:
-        # Non-ISO sources are uncertain; treat as mildly stale.
         return 0.45
-    age_days = max((datetime.now() - dt).days, 0)
+    now_utc = datetime.now(timezone.utc)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    age_days = max((now_utc - dt).days, 0)
     if age_days <= 7:
         return 1.0
     if age_days <= 30:

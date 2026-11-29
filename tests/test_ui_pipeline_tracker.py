@@ -9,8 +9,12 @@ TEST_PORT = 8091
 import app
 
 def start_server():
-    # Patch _check_session to always return True for the test
-    app._check_session = lambda handler: True
+    # Pre-populate session token
+    app._session_store._sessions["test-token"] = {
+        "user": "test@truthmirror.ai",
+        "created_at": time.time(),
+        "last_activity": time.time(),
+    }
     
     # Patch pipeline to not finish instantly so we can observe the "processing" state
     original_verify = app.GeopoliticalPipeline.verify
@@ -19,7 +23,8 @@ def start_server():
         return original_verify(*args, **kwargs)
     app.GeopoliticalPipeline.verify = slow_verify
     
-    server = ThreadingHTTPServer(("127.0.0.1", TEST_PORT), TruthMirrorHandler)
+    from werkzeug.serving import make_server
+    server = make_server("127.0.0.1", TEST_PORT, app.app)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server
@@ -32,7 +37,7 @@ def test_pipeline_tracker_visibility():
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             page = browser.new_page()
-            page.goto(f"http://localhost:{TEST_PORT}/")
+            page.goto(f"http://localhost:{TEST_PORT}/app")
             
             # Ensure we have a valid token to bypass auth redirects
             page.evaluate("sessionStorage.setItem('tm_token', 'test-token');")

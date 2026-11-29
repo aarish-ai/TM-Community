@@ -3,8 +3,85 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Truth Mirror - Global Claim Verification</title>
-  <meta name="description" content="Instant AI-powered claim verification across hundreds of global news sources, state media, and wire services.">
+  <title>Truth Mirror | Geopolitical Fact Checking &amp; Bias Analysis</title>
+  <meta name="description" content="Verify geopolitical claims against 50+ global news feeds. Analyze media bias and cross-examine Western, Eastern, and regional narratives with Truth Mirror.">
+  <link rel="canonical" href="https://truth-mirror.net/">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+  <meta name="theme-color" content="#0d1117">
+
+  <!-- OpenGraph / Facebook -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Truth Mirror">
+  <meta property="og:title" content="Truth Mirror | Geopolitical Fact Checking &amp; Bias Analysis">
+  <meta property="og:description" content="Verify geopolitical claims against 50+ global news feeds. Analyze media bias and cross-examine Western, Eastern, and regional narratives with Truth Mirror.">
+  <meta property="og:url" content="https://truth-mirror.net/">
+  <meta property="og:image" content="https://truth-mirror.net/static/og/truth-mirror-og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Truth Mirror | Geopolitical Fact Checking &amp; Bias Analysis">
+  <meta name="twitter:description" content="Verify geopolitical claims against 50+ global news feeds. Analyze media bias and cross-examine Western, Eastern, and regional narratives with Truth Mirror.">
+  <meta name="twitter:image" content="https://truth-mirror.net/static/og/truth-mirror-og.png">
+
+  <!-- Schema.org JSON-LD Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": ["NewsMediaOrganization", "Organization"],
+        "@id": "https://truth-mirror.net/#organization",
+        "name": "Truth Mirror",
+        "url": "https://truth-mirror.net/",
+        "logo": "https://truth-mirror.net/static/og/truth-mirror-og.png",
+        "description": "Autonomous multi-source geopolitical intelligence engine.",
+        "publishingPrinciples": "https://truth-mirror.net/help",
+        "knowsAbout": [
+          "Geopolitics",
+          "Fact Checking",
+          "International Relations",
+          "Media Bias Analysis",
+          "Disinformation Detection",
+          "Perspective Mapping",
+          "Dual-Layer Ground Fact Verification",
+          "Hidden-Story Detection"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://truth-mirror.net/#website",
+        "url": "https://truth-mirror.net/",
+        "name": "Truth Mirror",
+        "publisher": {
+          "@id": "https://truth-mirror.net/#organization"
+        },
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://truth-mirror.net/app?claim={search_term_string}",
+          "query-input": "required name=search_term_string"
+        }
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://truth-mirror.net/#webapp",
+        "url": "https://truth-mirror.net/app",
+        "name": "Truth Mirror Application",
+        "applicationCategory": "FactCheckingApplication",
+        "operatingSystem": "All",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    ]
+  }
+  </script>
+
+  <link rel="dns-prefetch" href="https://fonts.googleapis.com">
+  <link rel="dns-prefetch" href="https://fonts.gstatic.com">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -26,8 +103,8 @@
           TRUTH<span>MIRROR</span>
         </a>
         <div class="nav-actions">
-          <a href="/static/privacy.html" class="nav-plain-link">Privacy Policy</a>
-          <a href="/static/help.html" class="nav-plain-link">Help</a>
+          <a href="/privacy" class="nav-plain-link">Privacy Policy</a>
+          <a href="/help" class="nav-plain-link">Help</a>
           <a href="#" class="nav-plain-link contact-link">Contact</a>
           <a href="https://github.com/aarish-ai/TM-Community" target="_blank" rel="noopener noreferrer" class="nav-plain-link">Github</a>
           <a href="/app" class="nav-app-link">App</a>
@@ -127,6 +204,51 @@
               <p id="story-text" class="story-text">We rely on AI which fetches from sources. The articles are real and the AI is instructed to explicitly fetch from that data. We link each source for every claim, showing clearly what is supported by the sources and what is not. After all these efforts AI can still be unreliable in some cases, we ask you to submit any errors or problems through the feedback form.</p>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- Architecture & Informational Definitions Section -->
+      <section class="features" id="methodology" aria-labelledby="methodology-title" style="padding: 0 1.5rem;">
+        <div class="features-header">
+          <h2 id="methodology-title" class="features-title">Core Intelligence <span class="font-serif-accent">Architecture</span></h2>
+          <p class="features-subtitle">High-density multi-perspective verification methods engineered to dismantle media bias and surface empirical truth.</p>
+        </div>
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="2" y1="12" x2="22" y2="12"></line>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+              </svg>
+            </div>
+            <h3>Perspective Mapping</h3>
+            <p><strong>Perspective Mapping</strong> is the automated deconstruction of global reporting into Western, Eastern/state-run, and regional editorial blocs. Instead of flattening complex events into a binary verdict, it cross-examines coverage across blocs to map consensus and isolate narrative framing divergence.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <polyline points="9 12 11 14 15 10"></polyline>
+              </svg>
+            </div>
+            <h3>Dual-Layer Ground Fact Verification</h3>
+            <p><strong>Dual-Layer Ground Fact Verification</strong> systematically separates verifiable physical reality (Layer A: empirical ground facts such as troop movements, verified casualties, and official treaties) from politically contested terminology (Layer B: institutional and legal labeling like "aggression" or "preemptive strike").</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                <line x1="11" y1="8" x2="11" y2="14"></line>
+                <line x1="8" y1="11" x2="14" y2="11"></line>
+              </svg>
+            </div>
+            <h3>Hidden-Story Detection</h3>
+            <p><strong>Hidden-Story Detection</strong> surfaces selective reporting omissions and editorial blind spots by identifying substantive facts, eyewitness accounts, or contextual developments reported prominently in one geopolitical bloc but entirely omitted or ignored by opposing outlets.</p>
+          </article>
         </div>
       </section>
 

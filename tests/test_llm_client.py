@@ -44,13 +44,13 @@ def test_groq_fallback_no_json_mode_and_prompt_appended():
     
     chain = LLMFallbackChain(sequence=["groq"], models={"groq": "test-model"}, tracker_module="test")
     
-    with patch('truth_mirror.llm_fallback.call_groq_with_key_rotation') as mock_call:
-        mock_call.return_value = ("{}", "success")
+    with patch('truth_mirror.llm_fallback.call_groq_with_model_fallback') as mock_call:
+        mock_call.return_value = ("{}", "success", "test-model")
         
         chain.execute("test prompt")
         
         mock_call.assert_called_once()
-        payload = mock_call.call_args.kwargs['payload']
+        payload = mock_call.call_args.kwargs['payload_template']
         
         # response_format should NOT be present
         assert "response_format" not in payload, "response_format should not be in payload for Groq models"

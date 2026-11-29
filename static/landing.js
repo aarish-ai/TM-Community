@@ -1,6 +1,13 @@
 /**
  * Truth Mirror - Landing Page Terminal & Cache Dropdown Logic
  */
+function trackGAEvent(eventName, params = {}) {
+  if (typeof window.gtag === 'function') {
+    window.gtag('event', eventName, params);
+  }
+}
+window.trackGAEvent = trackGAEvent;
+
 document.addEventListener("DOMContentLoaded", () => {
   const searchInput = document.getElementById("landingSearchInput");
   const searchBar = document.getElementById("landingSearchBar");
@@ -124,6 +131,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    trackGAEvent('run_verification', { event_category: 'engagement' });
+
     // Check if entered claim matches one of the cached claims
     const matchesCache = isExplicitCached || CACHED_CLAIMS.some(c => c.claim && c.claim.toLowerCase() === claim.toLowerCase());
 
@@ -196,6 +205,14 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("click", (e) => {
     if (!e.target.closest("#landingSearchForm") && !e.target.closest("#cacheDropdown")) {
       hideDropdown();
+    }
+  });
+
+  // Track feedback interactions
+  document.addEventListener("click", (e) => {
+    const feedbackTarget = e.target.closest('.feedback-btn, a[href*="forms.gle"], .contact-link');
+    if (feedbackTarget) {
+      trackGAEvent('feedback_submitted', { event_category: 'feedback' });
     }
   });
 

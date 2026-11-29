@@ -4,7 +4,7 @@ from truth_mirror.geo_query_generator import GeoQueryGenerator
 
 class TestJSONParsingVulnerabilities(unittest.TestCase):
     
-    @patch('truth_mirror.geo_query_generator.call_groq_with_key_rotation')
+    @patch('truth_mirror.groq_router.call_groq_with_key_rotation')
     def test_geo_query_generator_markdown_fence_crash(self, mock_call_groq):
         mock_call_groq.return_value = ("```json\n[\"query 1\"]\n```", "success")
         generator = GeoQueryGenerator()
@@ -13,7 +13,7 @@ class TestJSONParsingVulnerabilities(unittest.TestCase):
         self.assertIn("query 1", result)
 
     @patch('truth_mirror.local_decomposer.OPENROUTER_API_KEY', None)
-    @patch('truth_mirror.local_decomposer.call_groq_with_key_rotation')
+    @patch('truth_mirror.groq_router.call_groq_with_key_rotation')
     def test_local_decomposer_conversational_filler_crash(self, mock_call_groq):
         from truth_mirror.local_decomposer import LocalDecomposer
         mock_call_groq.return_value = ("Here is your JSON:\n[\"subclaim 1\"]", "success")
@@ -22,7 +22,7 @@ class TestJSONParsingVulnerabilities(unittest.TestCase):
         result = decomposer.decompose("Test claim")
         self.assertIn("subclaim 1", result)
 
-    @patch('truth_mirror.temporal_classifier.call_groq_with_key_rotation')
+    @patch('truth_mirror.groq_router.call_groq_with_key_rotation')
     def test_temporal_classifier_empty_string_crash(self, mock_call_groq):
         from truth_mirror.temporal_classifier import TemporalClassifier
         mock_call_groq.return_value = ("", "success")
@@ -36,7 +36,7 @@ class TestJSONParsingVulnerabilities(unittest.TestCase):
         self.assertEqual(result, expected_fallback)
         self.assertIn("Fallback", result.reasoning, "Vulnerability missing: Fallback reasoning not present!")
 
-    @patch('truth_mirror.temporal_classifier.call_groq_with_key_rotation')
+    @patch('truth_mirror.groq_router.call_groq_with_key_rotation')
     def test_temporal_classifier_markdown_fence(self, mock_call_groq):
         from truth_mirror.temporal_classifier import TemporalClassifier
         mock_call_groq.return_value = ("```json\n{\"temporal_type\": \"historical_completed\", \"reasoning\": \"It's old\"}\n```", "success")

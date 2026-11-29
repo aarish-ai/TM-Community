@@ -57,7 +57,7 @@ Always finish with "Final Answer:" when you have resolved the question. Do not s
 """
 
     def _build_system_prompt(self) -> str:
-        tools_desc = "\n".join([f"- {name}: {getattr(func, '__doc__', 'No description available').strip()}" for name, func in self.tools.items()])
+        tools_desc = "\n".join([f"- {name}: {(getattr(func, '__doc__', None) or 'No description available').strip()}" for name, func in self.tools.items()])
         tool_names = ", ".join(self.tools.keys())
         return self.system_prompt.format(tools_desc=tools_desc, tool_names=tool_names)
 
@@ -97,13 +97,13 @@ Always finish with "Final Answer:" when you have resolved the question. Do not s
                 action = action_match.group(1).strip()
                 action_input = action_input_match.group(1).strip()
                 
-                if action in self.tools:
+                if action not in self.tools:
+                    observation = f"Error: '{action}' is not a valid tool. Valid tools are: {list(self.tools.keys())}"
+                else:
                     try:
                         observation = str(self.tools[action](action_input))
                     except Exception as e:
                         observation = f"Error executing tool '{action}': {e}"
-                else:
-                    observation = f"Error: '{action}' is not a valid tool. Valid tools are: {list(self.tools.keys())}"
                     
                 prompt += f"Observation: {observation}\n"
             else:

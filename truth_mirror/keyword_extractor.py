@@ -40,7 +40,8 @@ Respond in JSON format only:
         if not api_key:
             return [claim] # fallback to raw claim if no key
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
@@ -48,7 +49,7 @@ Respond in JSON format only:
 
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.post(url, json=payload, timeout=15) as resp:
+                async with session.post(url, json=payload, headers=headers, timeout=15) as resp:
                     if resp.status in (429, 403):
                         logger.warning(f"[KeywordExtractor] Gemini 429. Rotating key.")
                         rotate_gemini_key()

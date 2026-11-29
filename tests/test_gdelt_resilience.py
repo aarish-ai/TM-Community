@@ -62,7 +62,7 @@ def test_gdelt_connector_timeout_is_7_seconds():
 @patch('truth_mirror.retrieval_news.gdelt_limiter.wait')
 @patch('truth_mirror.retrieval_news.get_session')
 @patch('time.sleep')
-def test_gdelt_primary_url_uses_http(mock_sleep, mock_get_session, mock_limiter):
+def test_gdelt_primary_url_uses_https(mock_sleep, mock_get_session, mock_limiter):
     connector = GDELTConnector()
     
     mock_response = MagicMock()
@@ -74,8 +74,8 @@ def test_gdelt_primary_url_uses_http(mock_sleep, mock_get_session, mock_limiter)
     connector.retrieve("test query")
     
     called_url = mock_get_session.return_value.get.call_args[0][0]
-    assert called_url.startswith("http://api.gdeltproject.org")
-    assert not called_url.startswith("https://")
+    assert called_url.startswith("https://api.gdeltproject.org")
+    assert not called_url.startswith("http://")
 
 @patch('truth_mirror.retrieval_news.gdelt_limiter.wait')
 @patch('truth_mirror.retrieval_news.get_session')

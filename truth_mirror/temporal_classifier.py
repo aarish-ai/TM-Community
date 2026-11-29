@@ -4,7 +4,7 @@ import requests
 import logging
 from dataclasses import dataclass
 from typing import Optional
-from truth_mirror.groq_router import GROQ_SIMPLE_MODEL, GROQ_SIMPLE_FALLBACK, get_model_label, call_groq_with_key_rotation
+from truth_mirror.groq_router import GROQ_SIMPLE_MODEL, GROQ_SIMPLE_FALLBACK, get_model_label, call_groq_with_model_fallback
 from truth_mirror.run_tracker import tracker
 from truth_mirror.utils import parse_llm_json
 
@@ -80,62 +80,37 @@ Rules:
 """
 
         def _call_groq(prompt_str: str) -> dict | None:
-            payload = {
-                "model": GROQ_SIMPLE_MODEL,
+            payload_template = {
                 "messages": [{"role": "user", "content": prompt_str}],
                 "temperature": 0.0,
                 "response_format": {"type": "json_object"},
-                "max_tokens": 1024
+                "max_tokens": 1024,
             }
 
-            content, status = call_groq_with_key_rotation(
-                payload=payload,
+            content, status, model_used = call_groq_with_model_fallback(
+                models=[GROQ_SIMPLE_MODEL, GROQ_SIMPLE_FALLBACK],
+                payload_template=payload_template,
                 timeout=25,
-                log_prefix="[TemporalClassifier]"
+                log_prefix="[TemporalClassifier]",
             )
 
+            used_model = model_used or GROQ_SIMPLE_MODEL
             if status != "success" or content is None:
                 record_status = "rate_limited" if status == "rate_limited" else "failed"
-                tracker.record("temporal_classifier", GROQ_SIMPLE_MODEL, "groq", record_status)
-
-                # Try GROQ_SIMPLE_FALLBACK before giving up on Groq
-                logger.info(f"[TemporalClassifier] Primary 8b failed. Trying fallback 8b "
-                            f"({GROQ_SIMPLE_FALLBACK}).")
-                fallback_payload = payload.copy()
-                fallback_payload["model"] = GROQ_SIMPLE_FALLBACK
-
-                content, status = call_groq_with_key_rotation(
-                    payload=fallback_payload,
-                    timeout=25,
-                    log_prefix="[TemporalClassifier-fallback]"
-                )
-
-                if status != "success" or content is None:
-                    tracker.record("temporal_classifier", GROQ_SIMPLE_FALLBACK, "groq",
-                                   "rate_limited" if status == "rate_limited" else "failed")
-                    return None
-
-                try:
-                    parsed = parse_llm_json(content)
-                    if parsed is None:
-                        raise ValueError("Failed to parse LLM JSON")
-                    tracker.record("temporal_classifier", GROQ_SIMPLE_FALLBACK, "groq", "fallback_used")
-                    return parsed
-                except Exception as e:
-                    logger.warning(f"[TemporalClassifier] Fallback 8b parse failed: {e}")
-                    tracker.record("temporal_classifier", GROQ_SIMPLE_FALLBACK, "groq", "failed")
-                    return None
+                tracker.record("temporal_classifier", used_model, "groq", record_status)
+                return None
 
             try:
                 parsed = parse_llm_json(content)
                 if parsed is None:
                     raise ValueError("Failed to parse LLM JSON")
                 logger.info("[TemporalClassifier] Groq call succeeded.")
-                tracker.record("temporal_classifier", GROQ_SIMPLE_MODEL, "groq", "success")
+                rec_status = "success" if used_model == GROQ_SIMPLE_MODEL else "fallback_used"
+                tracker.record("temporal_classifier", used_model, "groq", rec_status)
                 return parsed
             except Exception as e:
                 logger.warning(f"[TemporalClassifier] Failed to parse Groq response: {e}")
-                tracker.record("temporal_classifier", GROQ_SIMPLE_MODEL, "groq", "failed")
+                tracker.record("temporal_classifier", used_model, "groq", "failed")
                 return None
 
         parsed = _call_groq(prompt)

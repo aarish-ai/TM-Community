@@ -3,12 +3,15 @@ services:
   truth-mirror:
     build: .
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     env_file:
       - .env
     environment:
+      - AUTH_DB_PATH=/app/data/truth_mirror.db
       - CACHE_DB_PATH=/app/data/cache.db
       - VECTOR_STORE_PATH=/app/data/vectorstore
+      - REDIS_URL=redis://redis:6379/0
+      - SELENIUM_REMOTE_URL=http://selenium:4444/wd/hub
     volumes:
       - tm-data:/app/data
     restart: unless-stopped
@@ -17,5 +20,28 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    depends_on:
+      - redis
+      - selenium
+    networks:
+      - tm_net
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - redis_data:/data
+    networks:
+      - tm_net
+  selenium:
+    image: selenium/standalone-chrome:4.18.0
+    shm_size: 2gb
+    restart: unless-stopped
+    networks:
+      - tm_net
 volumes:
   tm-data:
+  redis_data:
+networks:
+  tm_net:
+    driver: bridge

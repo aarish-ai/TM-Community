@@ -143,6 +143,15 @@ class GeopoliticalResult:
     verdict: str = "Unclear"
     final_verdict: str = "Unclear"
     confidence: float = 0.0
+    verdict_reasoning: str = ""
+    source_agreement_level: str = "none"
+    story: GeoStory | None = None
+    has_dispute: bool = False
+    dispute_analysis: GeoDisputeAnalysis | None = None
+    key_sources: list = field(default_factory=list)
+    missing_evidence: list = field(default_factory=list)
+    sub_claims: list = field(default_factory=list)
+    evidence_count: int = 0
     generated_at: str = field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )

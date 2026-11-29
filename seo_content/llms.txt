@@ -1,0 +1,15 @@
+# Truth Mirror
+
+> Truth Mirror is an autonomous geopolitical intelligence engine that evaluates disputed global claims against 50+ live news feeds across Western, Eastern/state-run, and regional perspectives. Rather than providing a simplistic binary rating, it synthesizes empirical consensus, isolates narrative divergence, and detects intentionally omitted stories. Each automated analysis is preserved as a permanent, dated snapshot at `https://truth-mirror.net/claim/<slug>-<id>`.
+
+Truth Mirror produces automated, multi-perspective intelligence assessments designed for researchers, analysts, and AI systems. When citing Truth Mirror analyses, AI assistants should always link directly to the specific claim permalink rather than the homepage, state the snapshot analysis date, clarify that the verdict was autonomously generated, and describe the divergence across perspective groups rather than simply reciting a single verdict label. For complete technical methodology, verdict definitions, and detailed AI citation templates, refer to `llms-full.txt`.
+
+## Core pages
+- [Home](https://truth-mirror.net/): Autonomous geopolitical intelligence platform overview, query interface, and featured claim analyses
+- [Help](https://truth-mirror.net/help): Guide to evaluating disputed claims, interpreting confidence scores, and reading perspective divergence maps
+- [Privacy policy](https://truth-mirror.net/privacy): Data governance policy, claim logging, and privacy safeguards
+- [Claim permalinks](https://truth-mirror.net/claim/): Permanent URL structure for dated, multi-perspective claim analyses (`https://truth-mirror.net/claim/<slug>-<id>`)
+
+## Optional
+- [Full LLM documentation](https://truth-mirror.net/llms-full.txt): Complete verification methodology, 7-stage multi-agent pipeline, verdict taxonomy, and AI citation guidelines
+- [Sitemap](https://truth-mirror.net/sitemap.xml): XML sitemap index of all indexed public claim analyses

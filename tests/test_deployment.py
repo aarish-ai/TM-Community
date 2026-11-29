@@ -12,12 +12,12 @@ def test_requirements_encoding_and_content():
     # Ensure it decodes cleanly to utf-8
     text = raw_bytes.decode("utf-8")
     assert "gunicorn" in text, "gunicorn not found in requirements.txt"
-    assert "gunicorn>=21.2.0" in text, "gunicorn version specifier missing"
+    assert ("gunicorn>=21.2.0" in text or "gunicorn==21.2.0" in text), "gunicorn version specifier missing"
 
 def test_dockerfile_production_server():
     df_path = Path("Dockerfile")
     assert df_path.exists(), "Dockerfile does not exist"
     
     content = df_path.read_text(encoding="utf-8")
-    expected_cmd = 'CMD ["gunicorn", "-w", "1", "--threads", "8", "-b", "0.0.0.0:8080", "app:app"]'
+    expected_cmd = 'CMD ["gunicorn", "-w", "2", "--threads", "4", "--max-requests", "500", "--max-requests-jitter", "50", "-b", "0.0.0.0:8080", "app:app"]'
     assert expected_cmd in content, f"Dockerfile CMD does not match expected production command: {expected_cmd}"

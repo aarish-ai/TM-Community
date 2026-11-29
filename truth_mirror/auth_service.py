@@ -19,6 +19,7 @@ try:
         store_verification_code,
         get_verification_code,
         delete_verification_code,
+        increment_verification_attempts,
     )
 except ImportError:
     from db import (  # type: ignore
@@ -29,17 +30,21 @@ except ImportError:
         store_verification_code,
         get_verification_code,
         delete_verification_code,
+        increment_verification_attempts,
     )
 
 TEST_USER_EMAIL = "test@truthmirror.ai"
 TEST_USER_PASSWORD = "truthmirror26"
 
+# Fixed dummy hash for constant-time authentication to defeat account enumeration via timing attacks (H-02)
+_DUMMY_BCRYPT_HASH = "$2b$12$Bh/R8jpwg3b.11ibz95QuuPj..qnnRRNJJGbI7zYGD4aZVJrva1oG"
+
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def hash_password(plain: str) -> str:
-    """Hash a plaintext password using bcrypt."""
-    salt = bcrypt.gensalt()
+    """Hash a plaintext password using bcrypt with explicit cost factor 12 (L-01)."""
+    salt = bcrypt.gensalt(rounds=12)
     hashed = bcrypt.hashpw(plain.encode("utf-8"), salt)
     return hashed.decode("utf-8")
 
@@ -65,8 +70,11 @@ def register_user(
     """Register a new user, hash password, and store a verification code."""
     email = email.strip()
 
+    if len(email) > 254:
+        return {"success": False, "error": "Invalid email address"}
+
     if not email or not EMAIL_REGEX.match(email):
-        return {"success": False, "error": "Invalid email address format."}
+        return {"success": False, "error": "Invalid email address"}
 
     if not password or len(password) < 6:
         return {
@@ -109,11 +117,34 @@ def verify_email_code(
             "error": "Verification code not found or already verified.",
         }
 
-    if record["code"] != code:
-        return {"success": False, "error": "Invalid verification code."}
-
+    # H-01: Expiration check BEFORE code check to prevent expired-code oracle attacks
     if record["expires_at"] < time.time():
+        delete_verification_code(conn, email)
         return {"success": False, "error": "Verification code has expired."}
+
+    # H-03: Failed attempt tracking (max 5 attempts -> delete code and invalidate)
+    current_attempts = 0
+    try:
+        current_attempts = int(record["attempts"])
+    except (IndexError, KeyError, TypeError):
+        pass
+
+    if current_attempts >= 5:
+        delete_verification_code(conn, email)
+        return {
+            "success": False,
+            "error": "Too many failed attempts. Verification code invalidated. Please request a new code.",
+        }
+
+    if record["code"] != code:
+        new_attempts = increment_verification_attempts(conn, email)
+        if new_attempts >= 5:
+            delete_verification_code(conn, email)
+            return {
+                "success": False,
+                "error": "Too many failed attempts. Verification code invalidated. Please request a new code.",
+            }
+        return {"success": False, "error": "Invalid verification code."}
 
     mark_user_verified(conn, email)
     delete_verification_code(conn, email)
@@ -126,17 +157,21 @@ def authenticate_user(
     identifier: str,
     password: str,
 ) -> Dict[str, Any]:
-    """Authenticate a user by email."""
+    """Authenticate a user by email in constant time with uniform error responses (H-02, M-18)."""
     identifier = identifier.strip()
+    if len(identifier) > 254:
+        return {"success": False, "error": "Invalid email address"}
     if not identifier or not password:
-        return {"success": False, "error": "Email and password required."}
+        return {"success": False, "error": "Invalid email or password."}
 
     user = get_user_by_email(conn, identifier)
     if user is None:
-        return {"success": False, "error": "User not found."}
+        # Perform dummy bcrypt check to equalize timing with valid users (H-02)
+        check_password(password, _DUMMY_BCRYPT_HASH)
+        return {"success": False, "error": "Invalid email or password."}
 
     if not check_password(password, user["password_hash"]):
-        return {"success": False, "error": "Invalid password."}
+        return {"success": False, "error": "Invalid email or password."}
 
     if not user["is_verified"]:
         return {
@@ -156,6 +191,29 @@ def authenticate_user(
 
 
 login_user = authenticate_user
+
+
+def request_email_verification(
+    conn: sqlite3.Connection,
+    email: str,
+) -> Dict[str, Any]:
+    """Request a new verification code for an email address."""
+    email = email.strip()
+    if len(email) > 254:
+        return {"success": False, "error": "Invalid email address"}
+    if not email or not EMAIL_REGEX.match(email):
+        return {"success": False, "error": "Invalid email address"}
+
+    user = get_user_by_email(conn, email)
+    if user is None:
+        return {"success": False, "error": "User not found."}
+    if user["is_verified"]:
+        return {"success": False, "error": "User already verified."}
+
+    code = generate_code()
+    expires_at = time.time() + 900.0  # 15 minutes
+    store_verification_code(conn, email, code, expires_at)
+    return {"success": True, "verification_code": code}
 
 
 def seed_test_user(conn: sqlite3.Connection) -> None:
@@ -181,8 +239,10 @@ def create_or_update_admin(
 ) -> Dict[str, Any]:
     """Create a verified admin user or update an existing user's password."""
     email = email.strip()
+    if len(email) > 254:
+        return {"success": False, "error": "Invalid email address"}
     if not email or not EMAIL_REGEX.match(email):
-        return {"success": False, "error": "Invalid email address format."}
+        return {"success": False, "error": "Invalid email address"}
 
     if not password or len(password) < 6:
         return {

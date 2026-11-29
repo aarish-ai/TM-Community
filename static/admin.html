@@ -1,0 +1,2171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Truth Mirror — Analytics & Telemetry Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0b0b0f;
+      --bg-card: rgba(18, 20, 29, 0.70);
+      --bg-card-hover: rgba(25, 28, 41, 0.85);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-bright: rgba(255, 255, 255, 0.16);
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --text-dim: #6b7280;
+      
+      --accent-purple: #8b5cf6;
+      --accent-purple-glow: rgba(139, 92, 246, 0.25);
+      --accent-cyan: #06b6d4;
+      --accent-cyan-glow: rgba(6, 182, 212, 0.25);
+      --accent-emerald: #10b981;
+      --accent-emerald-glow: rgba(16, 185, 129, 0.2);
+      --accent-amber: #f59e0b;
+      --accent-amber-glow: rgba(245, 158, 11, 0.2);
+      --accent-rose: #f43f5e;
+      --accent-rose-glow: rgba(244, 63, 94, 0.2);
+      
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(139, 92, 246, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 85% 20%, rgba(6, 182, 212, 0.10) 0%, transparent 40%),
+        radial-gradient(circle at 50% 80%, rgba(16, 185, 129, 0.06) 0%, transparent 50%);
+      background-attachment: fixed;
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    /* Glass Effect Utility */
+    .glass {
+      background: var(--bg-card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+      transition: all 0.25s ease;
+    }
+
+    .glass:hover {
+      border-color: var(--border-bright);
+    }
+
+    /* Container */
+    .dashboard-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 24px;
+      position: sticky;
+      top: 16px;
+      z-index: 50;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    @media (max-width: 1100px) {
+      header {
+        position: static;
+      }
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent-purple), var(--accent-cyan));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 19px;
+      color: #fff;
+      box-shadow: 0 0 20px var(--accent-purple-glow);
+    }
+
+    .brand-title h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge-live {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      font-size: 0.65rem;
+      padding: 2px 8px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .brand-title p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Tab switcher */
+    .tab-switcher {
+      display: flex;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      gap: 4px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 7px 16px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      background: rgba(139, 92, 246, 0.2);
+      color: #fff;
+      border: 1px solid rgba(139, 92, 246, 0.4);
+      box-shadow: 0 0 12px var(--accent-purple-glow);
+    }
+
+    .action-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+
+    .action-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--border-bright);
+    }
+
+    .btn-logout {
+      color: #fb7185;
+      border-color: rgba(244, 63, 94, 0.25);
+    }
+
+    .btn-logout:hover {
+      background: rgba(244, 63, 94, 0.15);
+      border-color: rgba(244, 63, 94, 0.5);
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 30px;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      font-size: 0.78rem;
+      color: #34d399;
+      font-weight: 600;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background: #10b981;
+      border-radius: 50%;
+      box-shadow: 0 0 10px #10b981;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.3); opacity: 1; box-shadow: 0 0 14px #10b981; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+
+    /* Security Notice Bar */
+    .security-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: rgba(139, 92, 246, 0.07);
+      border: 1px dashed rgba(139, 92, 246, 0.35);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      color: #ddd6fe;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .security-banner span {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lockout-badge {
+      background: rgba(244, 63, 94, 0.15);
+      border: 1px solid rgba(244, 63, 94, 0.3);
+      color: #fda4af;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 18px;
+    }
+
+    .kpi-card {
+      padding: 22px;
+      position: relative;
+      overflow: hidden;
+      border-radius: var(--radius);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Card 1: Purple Tinted Glassy */
+    .kpi-card-purple {
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.12) 0%, rgba(139, 92, 246, 0.03) 100%), rgba(18, 20, 29, 0.35);
+      border: 1px solid rgba(139, 92, 246, 0.28);
+      box-shadow: 0 10px 30px -10px rgba(139, 92, 246, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .kpi-card-purple:hover {
+      border-color: rgba(139, 92, 246, 0.48);
+      box-shadow: 0 14px 36px -10px rgba(139, 92, 246, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    /* Card 2: Cyan Tinted Glassy */
+    .kpi-card-cyan {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.12) 0%, rgba(6, 182, 212, 0.03) 100%), rgba(18, 20, 29, 0.35);
+      border: 1px solid rgba(6, 182, 212, 0.28);
+      box-shadow: 0 10px 30px -10px rgba(6, 182, 212, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .kpi-card-cyan:hover {
+      border-color: rgba(6, 182, 212, 0.48);
+      box-shadow: 0 14px 36px -10px rgba(6, 182, 212, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    /* Card 3: Emerald Tinted Glassy */
+    .kpi-card-emerald {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(16, 185, 129, 0.03) 100%), rgba(18, 20, 29, 0.35);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      box-shadow: 0 10px 30px -10px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .kpi-card-emerald:hover {
+      border-color: rgba(16, 185, 129, 0.48);
+      box-shadow: 0 14px 36px -10px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    /* Card 4: Amber Tinted Glassy */
+    .kpi-card-amber {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(245, 158, 11, 0.03) 100%), rgba(18, 20, 29, 0.35);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      box-shadow: 0 10px 30px -10px rgba(245, 158, 11, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .kpi-card-amber:hover {
+      border-color: rgba(245, 158, 11, 0.48);
+      box-shadow: 0 14px 36px -10px rgba(245, 158, 11, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    .kpi-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .kpi-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.9;
+    }
+
+    .kpi-value {
+      font-size: 2.1rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 8px;
+    }
+
+    .kpi-sub {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .trend-up {
+      color: #34d399;
+      font-weight: 600;
+    }
+
+    .trend-alert {
+      color: #fb7185;
+      font-weight: 600;
+    }
+
+    /* Charts Row */
+    .analytics-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 1024px) {
+      .analytics-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin-bottom: 4px;
+    }
+
+    .card-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    .chart-container {
+      position: relative;
+      height: 260px;
+      width: 100%;
+    }
+
+    /* Tables */
+    .table-section {
+      padding: 24px;
+    }
+
+    .table-responsive {
+      overflow-x: auto;
+      width: 100%;
+    }
+
+    .custom-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.84rem;
+    }
+
+    .custom-table th {
+      text-align: left;
+      padding: 12px 14px;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.72rem;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .custom-table td {
+      padding: 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      vertical-align: middle;
+    }
+
+    .custom-table tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .claim-text-preview {
+      font-weight: 600;
+      max-width: 440px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #f3f4f6;
+    }
+
+    .verdict-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .verdict-true {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .verdict-false {
+      background: rgba(244, 63, 94, 0.15);
+      color: #fb7185;
+      border: 1px solid rgba(244, 63, 94, 0.3);
+    }
+
+    .verdict-inconclusive {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .tag-cached {
+      background: rgba(6, 182, 212, 0.12);
+      color: #38bdf8;
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      font-size: 0.68rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .tag-fresh {
+      background: rgba(139, 92, 246, 0.12);
+      color: #c4b5fd;
+      border: 1px solid rgba(139, 92, 246, 0.3);
+      font-size: 0.68rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .mono-cell {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* Event pills */
+    .event-type-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .ev-claim-success {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .ev-claim-failed {
+      background: rgba(244, 63, 94, 0.2);
+      color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.5);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      box-shadow: 0 0 10px rgba(244, 63, 94, 0.2);
+    }
+
+    .ev-user-login, .ev-user-reg {
+      background: rgba(6, 182, 212, 0.15);
+      color: #67e8f9;
+      border: 1px solid rgba(6, 182, 212, 0.3);
+    }
+
+    .ev-key-error {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fde047;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .ev-default {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+    }
+
+    /* Groq Key Dashboard Grid */
+    .key-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 18px;
+    }
+
+    .key-card {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+    }
+
+    .key-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .key-id-badge {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .key-status-indicator {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+
+    .key-operational {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .key-degraded {
+      background: rgba(244, 63, 94, 0.18);
+      color: #fb7185;
+      border: 1px solid rgba(244, 63, 94, 0.4);
+    }
+
+    .key-rate-limited {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+
+    .role-badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .role-free {
+      background: rgba(6, 182, 212, 0.12);
+      color: #38bdf8;
+      border: 1px solid rgba(6, 182, 212, 0.28);
+    }
+
+    .role-paid {
+      background: rgba(139, 92, 246, 0.16);
+      color: #c4b5fd;
+      border: 1px solid rgba(139, 92, 246, 0.35);
+    }
+
+    .cooldown-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .cooldown-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+    }
+
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .search-input, .select-control {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .search-input:focus, .select-control:focus {
+      border-color: var(--accent-purple);
+    }
+
+    .filter-pills {
+      display: flex;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      gap: 3px;
+    }
+
+    .filter-pill {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .filter-pill.active {
+      background: rgba(139, 92, 246, 0.22);
+      color: #fff;
+    }
+
+    .cache-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .cache-pill {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .cache-pill strong {
+      color: #fff;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .key-stats-row {
+      display: flex;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.8rem;
+    }
+
+    .key-stat-label {
+      color: var(--text-muted);
+    }
+
+    .key-stat-value {
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Modal / Auth Lockout */
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 11, 15, 0.85);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 460px;
+      padding: 36px 32px;
+      background: rgba(22, 25, 38, 0.95);
+      border: 1px solid var(--border-bright);
+      border-radius: 20px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 30px var(--accent-purple-glow);
+      text-align: center;
+    }
+
+    .auth-icon {
+      width: 56px;
+      height: 56px;
+      background: linear-gradient(135deg, var(--accent-purple), var(--accent-rose));
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      margin: 0 auto 18px;
+      box-shadow: 0 0 25px var(--accent-purple-glow);
+    }
+
+    .auth-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+      letter-spacing: -0.02em;
+    }
+
+    .auth-desc {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .auth-input {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      color: #fff;
+      font-size: 0.95rem;
+      outline: none;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+
+    .auth-input:focus {
+      border-color: var(--accent-purple);
+      box-shadow: 0 0 15px var(--accent-purple-glow);
+    }
+
+    .auth-btn {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent-purple), #7c3aed);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 13px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+      box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+    }
+
+    .auth-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(139, 92, 246, 0.45);
+    }
+
+    .auth-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .auth-error-box {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      line-height: 1.4;
+      display: none;
+    }
+
+    .auth-error-box.warning {
+      display: block;
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      color: #fb7185;
+    }
+
+    .auth-error-box.lockout {
+      display: block;
+      background: rgba(244, 63, 94, 0.25);
+      border: 1px solid #f43f5e;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* Footer */
+    footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 4px;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    .empty-state {
+      padding: 32px 16px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.84rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Auth Modal Overlay -->
+  <div id="authModal" class="auth-overlay" style="display: none;">
+    <div class="auth-card">
+      <div class="auth-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-purple);"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+      </div>
+      <h2 class="auth-title">Admin Authentication Required</h2>
+      <p class="auth-desc">Enter ADMIN_SECRET_KEY to access live system telemetry and Groq key monitors.</p>
+      
+      <form id="authForm" class="auth-form" onsubmit="event.preventDefault(); handleAdminLogin();">
+        <input 
+          type="password" 
+          id="adminPasswordInput" 
+          class="auth-input" 
+          placeholder="Enter ADMIN_SECRET_KEY" 
+          autocomplete="current-password"
+          required 
+        />
+        <button type="submit" id="unlockBtn" class="auth-btn">Unlock Dashboard</button>
+      </form>
+
+      <div id="authErrorMsg" class="auth-error-box"></div>
+    </div>
+  </div>
+
+  <div class="dashboard-container">
+
+    <!-- Top Sticky Header -->
+    <header class="glass">
+      <div class="brand">
+        <div class="brand-logo">TM</div>
+        <div class="brand-title">
+          <h1>Truth Mirror Telemetry <span class="badge-live">Live</span></h1>
+          <p>Real-time analytics, user retention & pipeline health</p>
+        </div>
+      </div>
+
+      <div class="tab-switcher">
+        <button id="tabBtnOverview" class="tab-btn active" onclick="switchTab('overview')">
+          Overview Telemetry
+        </button>
+        <button id="tabBtnOverall" class="tab-btn" onclick="switchTab('overall')">
+          All-Time &amp; Trends
+        </button>
+        <button id="tabBtnUsers" class="tab-btn" onclick="switchTab('users')">
+          Users &amp; Activity
+        </button>
+        <button id="tabBtnKeys" class="tab-btn" onclick="switchTab('keys')">
+          Key Diagnostics
+        </button>
+      </div>
+
+      <div class="header-actions">
+        <div class="status-pill">
+          <div class="pulse-dot"></div>
+          <span id="liveIngestionStatus">Live Ingestion Active</span>
+        </div>
+
+        <button class="action-btn" onclick="fetchDashboardData()" title="Refresh Now">
+          <svg id="refreshIcon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 5px; vertical-align: -1px;"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg> Refresh
+        </button>
+        <button class="action-btn btn-logout" onclick="handleLogout()" title="Logout">
+          Logout
+        </button>
+      </div>
+    </header>
+
+    <!-- Security & Lockout Notice -->
+    <div class="security-banner">
+      <span>
+        <strong>Session Security:</strong> Protected with <code>ADMIN_SECRET_KEY</code>.
+        <span class="lockout-badge">3 Failed Attempts = 6hr Lockout Active</span>
+      </span>
+      <span id="lastUpdatedNotice">Auto-refresh: <strong>30s</strong></span>
+    </div>
+
+    <!-- TAB 1: OVERVIEW TELEMETRY -->
+    <div id="tabOverview" style="display: flex; flex-direction: column; gap: 22px;">
+      
+      <!-- 4 High-Impact KPI Cards -->
+      <div class="kpi-grid">
+        <!-- Card 1: Purple Tinted Glassy -->
+        <div class="kpi-card kpi-card-purple">
+          <div class="kpi-header">
+            <span class="kpi-label">Claims Verified Today</span>
+            <span class="kpi-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-purple)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            </span>
+          </div>
+          <div class="kpi-value" id="kpiClaimsToday">—</div>
+          <div class="kpi-sub" id="kpiClaimsSub">
+            <span class="trend-up" id="kpiFailedRuns">0 Failed</span>
+          </div>
+        </div>
+
+        <!-- Card 2: Cyan Tinted Glassy -->
+        <div class="kpi-card kpi-card-cyan">
+          <div class="kpi-header">
+            <span class="kpi-label">Avg Pipeline Speed</span>
+            <span class="kpi-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </span>
+          </div>
+          <div class="kpi-value" id="kpiSpeed">—</div>
+          <div class="kpi-sub">
+            <span class="trend-up" id="kpiCacheHitRate">— Cache Hit Rate</span>
+          </div>
+        </div>
+
+        <!-- Card 3: Emerald Tinted Glassy -->
+        <div class="kpi-card kpi-card-emerald">
+          <div class="kpi-header">
+            <span class="kpi-label">Active Users Today</span>
+            <span class="kpi-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-emerald)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            </span>
+          </div>
+          <div class="kpi-value" id="kpiUsersToday">—</div>
+          <div class="kpi-sub" id="kpiUsersSub">
+            <span>— New • — Returning</span>
+          </div>
+        </div>
+
+        <!-- Card 4: Amber Tinted Glassy -->
+        <div class="kpi-card kpi-card-amber">
+          <div class="kpi-header">
+            <span class="kpi-label">Groq Pool Health</span>
+            <span class="kpi-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-amber)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-1.5 1.5L14 9l-3 3-2-2-5 5 2 2 5-5-2-2 3.5-3.5"></path><circle cx="17.5" cy="6.5" r="3.5"></circle></svg>
+            </span>
+          </div>
+          <div class="kpi-value" id="kpiPoolHealth">—</div>
+          <div class="kpi-sub" id="kpiPoolSub">
+            <span class="trend-up">All Keys Operational</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Analytics Charts Row -->
+      <div class="analytics-row">
+        <!-- Left Chart: Verifications over Time -->
+        <div class="glass" style="padding: 24px;">
+          <div class="card-title">Verification Traffic & Processing Velocity</div>
+          <div class="card-desc">Hourly aggregate volume of claims submitted vs verified today</div>
+          <div class="chart-container">
+            <canvas id="trafficChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Right Chart: Verdict Distribution Breakdown -->
+        <div class="glass" style="padding: 24px;">
+          <div class="card-title">Verdict Distribution</div>
+          <div class="card-desc">Breakdown of AI verdicts assigned today</div>
+          <div class="chart-container" style="height: 190px;">
+            <canvas id="verdictChart"></canvas>
+          </div>
+          
+          <div style="margin-top: 18px; display: flex; justify-content: space-around; text-align: center;">
+            <div>
+              <div id="statVerdictTrue" style="color: #34d399; font-weight: 700; font-size: 1.1rem;">0</div>
+              <div style="font-size: 0.72rem; color: var(--text-muted);">TRUE</div>
+            </div>
+            <div>
+              <div id="statVerdictFalse" style="color: #fb7185; font-weight: 700; font-size: 1.1rem;">0</div>
+              <div style="font-size: 0.72rem; color: var(--text-muted);">FALSE</div>
+            </div>
+            <div>
+              <div id="statVerdictOther" style="color: #fbbf24; font-weight: 700; font-size: 1.1rem;">0</div>
+              <div style="font-size: 0.72rem; color: var(--text-muted);">INCONCLUSIVE</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Searched Claims Table -->
+      <div class="glass table-section">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px;">
+          <div>
+            <div class="card-title">Top Searched Claims Today</div>
+            <div class="card-desc" style="margin-bottom: 0;">Most recurring queries analyzed across geopolitical regions</div>
+          </div>
+          <span style="font-size: 0.75rem; color: var(--text-dim);">Live Database Aggregation</span>
+        </div>
+
+        <div class="table-responsive">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Claim Text Preview</th>
+                <th>Primary Verdict</th>
+                <th>Execution</th>
+                <th>Avg Latency</th>
+                <th>Searches</th>
+              </tr>
+            </thead>
+            <tbody id="topClaimsTableBody">
+              <tr>
+                <td colspan="5" class="empty-state">Loading queries...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Real-time Ingestion Feed (Recent Events Stream) -->
+      <div class="glass table-section">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px;">
+          <div>
+            <div class="card-title">Live Server Event Stream (Layer A Telemetry)</div>
+            <div class="card-desc" style="margin-bottom: 0;">Zero-adblocker server-side database log with privacy-anonymized IP addresses</div>
+          </div>
+          <span style="font-size: 0.75rem; color: var(--text-dim);">Real-Time Audit Trail</span>
+        </div>
+
+        <div class="table-responsive">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Event Name</th>
+                <th>User Reference</th>
+                <th>Anonymized IP</th>
+                <th>Details & Diagnostics</th>
+              </tr>
+            </thead>
+            <tbody id="recentEventsTableBody">
+              <tr>
+                <td colspan="5" class="empty-state">Loading event stream...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- TAB 2: ALL-TIME & TRENDS -->
+    <div id="tabOverall" style="display: none; flex-direction: column; gap: 22px;">
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-card-purple">
+          <div class="kpi-header">
+            <span class="kpi-label">All-Time Claims Completed</span>
+          </div>
+          <div class="kpi-value" id="kpiAllTimeClaims">—</div>
+          <div class="kpi-sub" id="kpiAllTimeClaimsSub">
+            <span class="trend-up">—% Success Rate</span>
+          </div>
+        </div>
+
+        <div class="kpi-card kpi-card-cyan">
+          <div class="kpi-header">
+            <span class="kpi-label">All-Time Avg Speed</span>
+          </div>
+          <div class="kpi-value" id="kpiAllTimeSpeed">—</div>
+          <div class="kpi-sub">
+            <span class="trend-up" id="kpiAllTimeCacheRate">— Cache Hit Rate</span>
+          </div>
+        </div>
+
+        <div class="kpi-card kpi-card-emerald">
+          <div class="kpi-header">
+            <span class="kpi-label">Registered Users</span>
+          </div>
+          <div class="kpi-value" id="kpiAllTimeUsers">—</div>
+          <div class="kpi-sub" id="kpiAllTimeUsersSub">
+            <span>— Verified • — Unverified</span>
+          </div>
+        </div>
+
+        <div class="kpi-card kpi-card-amber">
+          <div class="kpi-header">
+            <span class="kpi-label">Authenticated vs Guest</span>
+          </div>
+          <div class="kpi-value" id="kpiAllTimeAuthRuns">—</div>
+          <div class="kpi-sub" id="kpiAllTimeGuestSub">
+            <span>— Guest Runs</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="analytics-row">
+        <div class="glass" style="padding: 24px;">
+          <div class="toolbar-row" style="margin-bottom: 12px;">
+            <div>
+              <div class="card-title">Claims Verified Per Day</div>
+              <div class="card-desc" style="margin-bottom: 0;">Daily completed vs failed claims from database history</div>
+            </div>
+            <div class="filter-pills">
+              <button class="filter-pill" data-days="14" onclick="setDailyRange(14, this)">14D</button>
+              <button class="filter-pill active" data-days="30" onclick="setDailyRange(30, this)">30D</button>
+              <button class="filter-pill" data-days="0" onclick="setDailyRange(0, this)">All</button>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="dailyClaimsChart"></canvas>
+          </div>
+        </div>
+
+        <div class="glass" style="padding: 24px;">
+          <div class="card-title">All-Time Verdict Distribution</div>
+          <div class="card-desc">Cumulative breakdown across all verified claims</div>
+          <div class="chart-container" style="height: 190px;">
+            <canvas id="overallVerdictChart"></canvas>
+          </div>
+          <div style="margin-top: 18px; display: flex; justify-content: space-around; text-align: center;">
+            <div>
+              <div id="overallStatTrue" style="color: #34d399; font-weight: 700; font-size: 1.1rem;">0</div>
+              <div style="font-size: 0.72rem; color: var(--text-muted);">TRUE</div>
+            </div>
+            <div>
+              <div id="overallStatFalse" style="color: #fb7185; font-weight: 700; font-size: 1.1rem;">0</div>
+              <div style="font-size: 0.72rem; color: var(--text-muted);">FALSE</div>
+            </div>
+            <div>
+              <div id="overallStatOther" style="color: #fbbf24; font-weight: 700; font-size: 1.1rem;">0</div>
+              <div style="font-size: 0.72rem; color: var(--text-muted);">INCONCLUSIVE</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass" style="padding: 24px;">
+        <div class="card-title">Cache Footprint</div>
+        <div class="card-desc" style="margin-bottom: 0;">Stored results and evidence items currently persisted in SQLite cache</div>
+        <div class="cache-pills" id="cacheFootprintPills">
+          <div class="cache-pill">Loading cache stats...</div>
+        </div>
+      </div>
+
+      <div class="glass table-section">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px;">
+          <div>
+            <div class="card-title">Top Searched Claims (All-Time)</div>
+            <div class="card-desc" style="margin-bottom: 0;">Most frequently verified claims across full history</div>
+          </div>
+          <span style="font-size: 0.75rem; color: var(--text-dim);">Top 15 All-Time</span>
+        </div>
+        <div class="table-responsive">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Claim Text Preview</th>
+                <th>Primary Verdict</th>
+                <th>Execution</th>
+                <th>Avg Latency</th>
+                <th>Searches</th>
+              </tr>
+            </thead>
+            <tbody id="overallTopClaimsTableBody">
+              <tr><td colspan="5" class="empty-state">Loading all-time claims...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: USERS & ACTIVITY -->
+    <div id="tabUsers" style="display: none; flex-direction: column; gap: 22px;">
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-card-purple">
+          <div class="kpi-header"><span class="kpi-label">Total Registered Users</span></div>
+          <div class="kpi-value" id="kpiUsersTabTotal">—</div>
+          <div class="kpi-sub"><span>All accounts in users table</span></div>
+        </div>
+        <div class="kpi-card kpi-card-emerald">
+          <div class="kpi-header"><span class="kpi-label">Verified Accounts</span></div>
+          <div class="kpi-value" id="kpiUsersTabVerified">—</div>
+          <div class="kpi-sub"><span class="trend-up">Email verified</span></div>
+        </div>
+        <div class="kpi-card kpi-card-amber">
+          <div class="kpi-header"><span class="kpi-label">Unverified Accounts</span></div>
+          <div class="kpi-value" id="kpiUsersTabUnverified">—</div>
+          <div class="kpi-sub"><span>Pending verification</span></div>
+        </div>
+        <div class="kpi-card kpi-card-cyan">
+          <div class="kpi-header"><span class="kpi-label">Total Logins All-Time</span></div>
+          <div class="kpi-value" id="kpiUsersTabLogins">—</div>
+          <div class="kpi-sub"><span>Recorded user_login events</span></div>
+        </div>
+      </div>
+
+      <div class="glass table-section">
+        <div class="toolbar-row">
+          <div>
+            <div class="card-title">Registered Users &amp; Claim Activity</div>
+            <div class="card-desc" style="margin-bottom: 0;">Email, verification status, signup date, last login, and total claims run</div>
+          </div>
+          <div class="toolbar-controls">
+            <input id="userSearchInput" class="search-input" type="text" placeholder="Search email..." oninput="renderFilteredUsers()" />
+            <div class="filter-pills">
+              <button class="filter-pill active" onclick="setUserFilter('all', this)">All</button>
+              <button class="filter-pill" onclick="setUserFilter('verified', this)">Verified</button>
+              <button class="filter-pill" onclick="setUserFilter('unverified', this)">Unverified</button>
+            </div>
+            <select id="userSortSelect" class="select-control" onchange="renderFilteredUsers()">
+              <option value="claims">Sort: Most Claims</option>
+              <option value="last_login">Sort: Last Login</option>
+              <option value="newest">Sort: Newest Signup</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Status</th>
+                <th>Signed Up</th>
+                <th>Last Login</th>
+                <th>Logins</th>
+                <th>Claims Run</th>
+                <th>Avg Latency</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody">
+              <tr><td colspan="7" class="empty-state">Loading user directory...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: GROQ KEY DIAGNOSTICS (DEDICATED KEY DASHBOARD) -->
+    <div id="tabKeys" style="display: none; flex-direction: column; gap: 22px;">
+      
+      <!-- Section Header -->
+      <div class="glass" style="padding: 24px;">
+        <div class="toolbar-row" style="margin-bottom: 0;">
+          <div>
+            <div class="card-title" style="font-size: 1.15rem;">Groq Key Diagnostics &amp; Failover Audit</div>
+            <div class="card-desc" style="margin-bottom: 0;">Live health, role (Free vs Paid Fallback), active per-model rate limits, and error history for every configured key.</div>
+          </div>
+          <div class="cache-pills" id="keyPoolSummaryPills" style="margin-top: 0;"></div>
+        </div>
+      </div>
+
+      <!-- Key Grid -->
+      <div class="key-grid" id="keyCardsGrid">
+        <!-- Key Cards injected dynamically -->
+      </div>
+
+      <!-- Key Error Incident Log Table -->
+      <div class="glass table-section">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px;">
+          <div>
+            <div class="card-title">Groq Key Incident & Error Audit Log</div>
+            <div class="card-desc" style="margin-bottom: 0;">Exact timestamps of rate limits or provider failures and the claim being verified</div>
+          </div>
+          <span style="font-size: 0.75rem; color: var(--text-dim);">Last 50 Recorded Incidents</span>
+        </div>
+
+        <div class="table-responsive">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Key Name</th>
+                <th>Error Details</th>
+                <th>Claim Being Verified</th>
+              </tr>
+            </thead>
+            <tbody id="keyErrorsTableBody">
+              <tr>
+                <td colspan="4" class="empty-state">Loading key telemetry...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Footer -->
+    <footer>
+      <div>Truth Mirror v2.4 • Admin Internal Telemetry Engine</div>
+      <div>Designed for zero data loss & privacy compliance</div>
+    </footer>
+
+  </div>
+
+  <script>
+    // Global State
+    let trafficChartInstance = null;
+    let verdictChartInstance = null;
+    let dailyClaimsChartInstance = null;
+    let overallVerdictChartInstance = null;
+    let refreshTimer = null;
+    let cachedOverallData = null;
+    let dailyRangeDays = 30;
+    let userFilterMode = 'all';
+
+    // Helper: Normalize key name to "Key 1", "Key 2", etc.
+    function formatKeyDisplayName(rawKey) {
+      if (!rawKey) return "Key 1";
+      const str = String(rawKey).trim();
+      const matchNum = str.match(/(?:key[_\s-]*|groq_api_key_?)(\d+)/i);
+      if (matchNum && matchNum[1]) {
+        return `Key ${matchNum[1]}`;
+      }
+      if (/groq_api_key$/i.test(str)) {
+        return "Key 1";
+      }
+      return str;
+    }
+
+    // Tab Switching (4 sections)
+    function switchTab(tabId) {
+      const tabs = {
+        overview: { el: document.getElementById('tabOverview'), btn: document.getElementById('tabBtnOverview') },
+        overall: { el: document.getElementById('tabOverall'), btn: document.getElementById('tabBtnOverall') },
+        users: { el: document.getElementById('tabUsers'), btn: document.getElementById('tabBtnUsers') },
+        keys: { el: document.getElementById('tabKeys'), btn: document.getElementById('tabBtnKeys') }
+      };
+      for (const [id, entry] of Object.entries(tabs)) {
+        if (!entry.el || !entry.btn) continue;
+        const active = id === tabId;
+        entry.el.style.display = active ? 'flex' : 'none';
+        entry.btn.classList.toggle('active', active);
+      }
+    }
+
+    // Auth Helpers
+    function getAdminToken() {
+      // Priority 1: sessionStorage
+      let token = sessionStorage.getItem('tm_admin_token');
+      // Priority 2: Query param ?key=
+      if (!token) {
+        const urlParams = new URLSearchParams(window.location.search);
+        token = urlParams.get('key');
+        if (token) {
+          sessionStorage.setItem('tm_admin_token', token);
+        }
+      }
+      return token;
+    }
+
+    function showAuthModal(errMsg, isLockout = false) {
+      const modal = document.getElementById('authModal');
+      const errBox = document.getElementById('authErrorMsg');
+      const unlockBtn = document.getElementById('unlockBtn');
+      const passInput = document.getElementById('adminPasswordInput');
+
+      modal.style.display = 'flex';
+      if (errMsg) {
+        errBox.textContent = errMsg;
+        errBox.className = 'auth-error-box ' + (isLockout ? 'lockout' : 'warning');
+      } else {
+        errBox.style.display = 'none';
+        errBox.className = 'auth-error-box';
+      }
+
+      if (isLockout) {
+        unlockBtn.disabled = true;
+        passInput.disabled = true;
+      } else {
+        unlockBtn.disabled = false;
+        passInput.disabled = false;
+        passInput.focus();
+      }
+    }
+
+    function hideAuthModal() {
+      document.getElementById('authModal').style.display = 'none';
+      const errBox = document.getElementById('authErrorMsg');
+      errBox.style.display = 'none';
+      errBox.className = 'auth-error-box';
+    }
+
+    async function handleAdminLogin() {
+      const input = document.getElementById('adminPasswordInput');
+      const password = input.value.trim();
+      if (!password) return;
+
+      const unlockBtn = document.getElementById('unlockBtn');
+      unlockBtn.disabled = true;
+      unlockBtn.textContent = 'Verifying...';
+
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password })
+        });
+        const data = await res.json();
+
+        if (res.ok && data.token) {
+          sessionStorage.setItem('tm_admin_token', data.token);
+          hideAuthModal();
+          input.value = '';
+          fetchDashboardData();
+        } else if (res.status === 429) {
+          showAuthModal(data.error || 'IP locked for 6 hours due to 3 failed attempts.', true);
+        } else {
+          showAuthModal(data.error || 'Invalid credentials. Remaining attempts recorded.', false);
+        }
+      } catch (e) {
+        showAuthModal('Network error attempting authentication: ' + e.message, false);
+      } finally {
+        unlockBtn.disabled = false;
+        unlockBtn.textContent = 'Unlock Dashboard';
+      }
+    }
+
+    function handleLogout() {
+      sessionStorage.removeItem('tm_admin_token');
+      if (trafficChartInstance) { trafficChartInstance.destroy(); trafficChartInstance = null; }
+      if (verdictChartInstance) { verdictChartInstance.destroy(); verdictChartInstance = null; }
+      if (dailyClaimsChartInstance) { dailyClaimsChartInstance.destroy(); dailyClaimsChartInstance = null; }
+      if (overallVerdictChartInstance) { overallVerdictChartInstance.destroy(); overallVerdictChartInstance = null; }
+      showAuthModal('Logged out. Please enter ADMIN_SECRET_KEY to view telemetry.');
+    }
+
+    // Data Fetching
+    async function fetchDashboardData() {
+      const token = getAdminToken();
+      if (!token) {
+        showAuthModal();
+        return;
+      }
+
+      const refreshIcon = document.getElementById('refreshIcon');
+      refreshIcon.style.display = 'inline-block';
+      refreshIcon.style.transform = 'rotate(180deg)';
+
+      try {
+        const headers = { 'Authorization': `Bearer ${token}` };
+        const [metricsRes, keysRes, overallRes] = await Promise.all([
+          fetch('/api/admin/metrics', { headers }),
+          fetch('/api/admin/keys', { headers }),
+          fetch('/api/admin/overall', { headers })
+        ]);
+
+        if (metricsRes.status === 401 || keysRes.status === 401 || overallRes.status === 401) {
+          handleLogout();
+          return;
+        }
+
+        if (!metricsRes.ok || !keysRes.ok || !overallRes.ok) {
+          console.error('Failed to fetch dashboard data:', metricsRes.status, keysRes.status, overallRes.status);
+          return;
+        }
+
+        const metricsData = await metricsRes.json();
+        const keysData = await keysRes.json();
+        const overallData = await overallRes.json();
+        cachedOverallData = overallData;
+
+        hideAuthModal();
+        renderOverviewMetrics(metricsData, keysData);
+        renderOverallTab(overallData);
+        renderUsersTab(overallData);
+        renderKeyDiagnostics(keysData);
+
+        const now = new Date();
+        document.getElementById('lastUpdatedNotice').innerHTML = 
+          `Last updated: <strong>${now.toLocaleTimeString()}</strong> • Auto-refresh: <strong>30s</strong>`;
+
+      } catch (err) {
+        console.error('Error updating dashboard:', err);
+      } finally {
+        setTimeout(() => {
+          refreshIcon.style.transform = 'none';
+        }, 400);
+      }
+    }
+
+    // Render Overview Telemetry
+    function renderOverviewMetrics(metrics, keys) {
+      // 1. KPI Cards
+      document.getElementById('kpiClaimsToday').textContent = Number(metrics.total_runs_today || 0).toLocaleString();
+      const failedCount = metrics.failed_runs_today || 0;
+      const failedEl = document.getElementById('kpiFailedRuns');
+      if (failedCount > 0) {
+        failedEl.textContent = `${failedCount} Failed / Unverified`;
+        failedEl.className = 'trend-alert';
+      } else {
+        failedEl.textContent = '0 Pipeline Errors';
+        failedEl.className = 'trend-up';
+      }
+
+      document.getElementById('kpiSpeed').innerHTML = `${metrics.avg_speed || 0.0}<span style="font-size: 1.2rem; font-weight: 500; color: var(--text-muted);">s</span>`;
+      document.getElementById('kpiCacheHitRate').textContent = `${metrics.cache_hit_rate || 0.0}% Cache Hit Rate`;
+
+      document.getElementById('kpiUsersToday').textContent = Number(metrics.active_users_today || 0).toLocaleString();
+      document.getElementById('kpiUsersSub').innerHTML = `<span style="color: #6ee7b7;">${metrics.new_signups_today || 0} New</span> • ${metrics.returning_logins_today || 0} Returning`;
+
+      // Keys count & health
+      const summary = (keys && keys.summary) ? keys.summary : {};
+      const keyMapCount = (keys && keys.keys) ? Object.keys(keys.keys).length : 0;
+      const totalKeys = summary.total_keys !== undefined ? summary.total_keys : keyMapCount;
+      const healthyKeys = summary.healthy_keys !== undefined ? summary.healthy_keys : totalKeys;
+      const rateLimitedKeys = summary.rate_limited_keys || 0;
+      const errorsToday = summary.errors_today !== undefined
+        ? summary.errors_today
+        : ((keys && keys.error_log) ? keys.error_log.length : 0);
+
+      document.getElementById('kpiPoolHealth').textContent = `${healthyKeys} / ${totalKeys}`;
+      const poolSubEl = document.getElementById('kpiPoolSub');
+      if (rateLimitedKeys > 0) {
+        poolSubEl.innerHTML = `<span class="trend-alert">${rateLimitedKeys} Rate Limited • ${errorsToday} Errors Today</span>`;
+      } else if (errorsToday > 0) {
+        poolSubEl.innerHTML = `<span class="trend-alert">${errorsToday} Key Errors Today</span>`;
+      } else {
+        poolSubEl.innerHTML = `<span class="trend-up">All ${totalKeys} Keys Operational</span>`;
+      }
+
+      // 2. Verdict breakdown & donut chart
+      const verdicts = metrics.verdict_distribution || {};
+      const vTrue = verdicts['TRUE'] || verdicts['True'] || 0;
+      const vFalse = verdicts['FALSE'] || verdicts['False'] || 0;
+      let vOther = 0;
+      for (const [k, v] of Object.entries(verdicts)) {
+        if (!['TRUE', 'True', 'FALSE', 'False'].includes(k)) {
+          vOther += v;
+        }
+      }
+      document.getElementById('statVerdictTrue').textContent = vTrue;
+      document.getElementById('statVerdictFalse').textContent = vFalse;
+      document.getElementById('statVerdictOther').textContent = vOther;
+
+      renderVerdictChart(vTrue, vFalse, vOther);
+      renderTrafficChart(metrics);
+
+      // 3. Top Claims Table
+      renderTopClaimsTable(metrics.top_claims || []);
+
+      // 4. Live Events Stream
+      renderEventsStream(metrics.recent_events || []);
+    }
+
+    // Chart.js: Verdict Donut
+    function renderVerdictChart(vTrue, vFalse, vOther) {
+      if (typeof Chart === 'undefined') return;
+      const ctx = document.getElementById('verdictChart').getContext('2d');
+      const total = vTrue + vFalse + vOther;
+      const dataVals = total === 0 ? [1, 0, 0] : [vTrue, vFalse, vOther];
+      const colors = total === 0 
+        ? ['rgba(255, 255, 255, 0.1)', 'rgba(255, 255, 255, 0.05)', 'rgba(255, 255, 255, 0.05)']
+        : ['#10b981', '#f43f5e', '#f59e0b'];
+
+      if (verdictChartInstance) {
+        verdictChartInstance.data.datasets[0].data = dataVals;
+        verdictChartInstance.data.datasets[0].backgroundColor = colors;
+        verdictChartInstance.update();
+      } else {
+        verdictChartInstance = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: ['True', 'False', 'Inconclusive / Other'],
+            datasets: [{
+              data: dataVals,
+              backgroundColor: colors,
+              borderWidth: 0,
+              hoverOffset: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '72%',
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#161926',
+                borderColor: 'rgba(255,255,255,0.1)',
+                borderWidth: 1
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // Chart.js: Real Hourly Traffic Today
+    function renderTrafficChart(metrics) {
+      if (typeof Chart === 'undefined') return;
+      const ctx = document.getElementById('trafficChart').getContext('2d');
+      const hourly = Array.isArray(metrics.hourly_traffic_today) ? metrics.hourly_traffic_today : [];
+      const labels = hourly.length > 0 ? hourly.map(h => h.hour) : ['00:00', '06:00', '12:00', '18:00'];
+      const completedData = hourly.length > 0 ? hourly.map(h => h.completed || 0) : [0, 0, 0, 0];
+      const failedData = hourly.length > 0 ? hourly.map(h => h.failed || 0) : [0, 0, 0, 0];
+
+      if (trafficChartInstance) {
+        trafficChartInstance.data.labels = labels;
+        trafficChartInstance.data.datasets[0].data = completedData;
+        trafficChartInstance.data.datasets[1].data = failedData;
+        trafficChartInstance.update();
+      } else {
+        trafficChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: 'Completed',
+                data: completedData,
+                borderColor: '#8b5cf6',
+                backgroundColor: 'rgba(139, 92, 246, 0.14)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.3,
+                pointRadius: 3
+              },
+              {
+                label: 'Failed',
+                data: failedData,
+                borderColor: '#fb7185',
+                backgroundColor: 'rgba(244, 63, 94, 0.08)',
+                borderWidth: 1.5,
+                fill: true,
+                tension: 0.3,
+                pointRadius: 2
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { labels: { color: '#9ca3af', font: { size: 11 } } },
+              tooltip: {
+                backgroundColor: '#161926',
+                borderColor: 'rgba(255,255,255,0.1)',
+                borderWidth: 1
+              }
+            },
+            scales: {
+              x: {
+                grid: { color: 'rgba(255, 255, 255, 0.04)' },
+                ticks: { color: '#9ca3af', maxTicksLimit: 8, font: { family: 'JetBrains Mono', size: 11 } }
+              },
+              y: {
+                beginAtZero: true,
+                grid: { color: 'rgba(255, 255, 255, 0.04)' },
+                ticks: { color: '#9ca3af', precision: 0, font: { family: 'JetBrains Mono', size: 11 } }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // Top Claims Table
+    function renderTopClaimsTable(claims) {
+      const tbody = document.getElementById('topClaimsTableBody');
+      if (!claims || claims.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No claims analyzed yet today.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = claims.map(c => {
+        const v = (c.verdict || 'UNVERIFIED').toUpperCase();
+        let vClass = 'verdict-inconclusive';
+        if (v.includes('TRUE')) vClass = 'verdict-true';
+        else if (v.includes('FALSE') || v.includes('MISLEADING')) vClass = 'verdict-false';
+
+        const execTag = c.is_cached
+          ? '<span class="tag-cached">Cached</span>'
+          : '<span class="tag-fresh">Fresh Run</span>';
+
+        return `
+          <tr>
+            <td><div class="claim-text-preview" title="${escapeHtml(c.claim)}">"${escapeHtml(c.claim)}"</div></td>
+            <td><span class="verdict-tag ${vClass}">${escapeHtml(c.verdict)}</span></td>
+            <td>${execTag}</td>
+            <td class="mono-cell">${c.latency ? c.latency + 's' : '0.01s'}</td>
+            <td class="mono-cell" style="font-weight: 700; color: #fff;">${c.count || 1}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Events Stream Table
+    function renderEventsStream(events) {
+      const tbody = document.getElementById('recentEventsTableBody');
+      if (!events || events.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No server events recorded yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = events.map(e => {
+        let pillClass = 'ev-default';
+        let pillLabel = e.event_type;
+        let detailsHtml = '';
+
+        if (e.event_type === 'claim_completed') {
+          pillClass = 'ev-claim-success';
+          pillLabel = 'claim_completed';
+          detailsHtml = `<span style="color: #f3f4f6;">"${escapeHtml(e.claim || '')}"</span> • Verdict: <strong>${escapeHtml(e.verdict || '')}</strong> • ${e.latency || '0.0'}s`;
+        } else if (e.event_type === 'claim_failed') {
+          pillClass = 'ev-claim-failed';
+          pillLabel = 'UNVERIFIED / PIPELINE ERROR';
+          detailsHtml = `<strong style="color: #fda4af;">Failed:</strong> "${escapeHtml(e.claim || 'Unknown Claim')}" • <span style="color: #fcd34d;">Reason: ${escapeHtml(e.error_details || 'Execution Exception')}</span>`;
+        } else if (e.event_type === 'user_login') {
+          pillClass = 'ev-user-login';
+          pillLabel = 'user_login';
+          detailsHtml = 'User authentication session established';
+        } else if (e.event_type === 'user_registered') {
+          pillClass = 'ev-user-reg';
+          pillLabel = 'user_registered';
+          detailsHtml = 'New user registration & verification dispatch';
+        } else if (e.event_type === 'groq_key_error') {
+          pillClass = 'ev-key-error';
+          pillLabel = 'groq_key_error';
+          detailsHtml = `<strong style="color: #fde047;">${formatKeyDisplayName(e.key_name || '')}:</strong> ${escapeHtml(e.error_details || '')}`;
+        } else {
+          detailsHtml = escapeHtml(e.claim || e.error_details || '');
+        }
+
+        const timeStr = e.timestamp ? e.timestamp.split('T')[1] || e.timestamp : '—';
+
+        return `
+          <tr>
+            <td class="mono-cell">${escapeHtml(timeStr)}</td>
+            <td><span class="event-type-pill ${pillClass}">${pillLabel}</span></td>
+            <td>${escapeHtml(e.user || 'guest')}</td>
+            <td class="mono-cell">${escapeHtml(e.ip || '—')}</td>
+            <td>${detailsHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Render Tab 2: All-Time & Trends
+    function setDailyRange(days, btnEl) {
+      dailyRangeDays = days;
+      if (btnEl && btnEl.parentElement) {
+        btnEl.parentElement.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+        btnEl.classList.add('active');
+      }
+      if (cachedOverallData) {
+        renderDailyClaimsChart(cachedOverallData.daily_claims || []);
+      }
+    }
+
+    function renderOverallTab(overall) {
+      const ov = (overall && overall.overview) ? overall.overview : {};
+      document.getElementById('kpiAllTimeClaims').textContent = Number(ov.total_claims_completed || 0).toLocaleString();
+      document.getElementById('kpiAllTimeClaimsSub').innerHTML =
+        `<span class="trend-up">${ov.success_rate || 0}% Success</span> • ${ov.total_claims_failed || 0} Failed`;
+
+      document.getElementById('kpiAllTimeSpeed').innerHTML =
+        `${ov.avg_speed || 0}<span style="font-size: 1.2rem; font-weight: 500; color: var(--text-muted);">s</span>`;
+      document.getElementById('kpiAllTimeCacheRate').textContent = `${ov.cache_hit_rate || 0}% Cache Hit Rate`;
+
+      document.getElementById('kpiAllTimeUsers').textContent = Number(ov.total_users || 0).toLocaleString();
+      document.getElementById('kpiAllTimeUsersSub').innerHTML =
+        `<span style="color: #6ee7b7;">${ov.verified_users || 0} Verified</span> • ${ov.unverified_users || 0} Unverified`;
+
+      document.getElementById('kpiAllTimeAuthRuns').textContent = Number(ov.authenticated_claims || 0).toLocaleString();
+      document.getElementById('kpiAllTimeGuestSub').innerHTML =
+        `<span>${Number(ov.guest_claims || 0).toLocaleString()} Guest Runs</span>`;
+
+      renderDailyClaimsChart((overall && overall.daily_claims) ? overall.daily_claims : []);
+
+      // All-Time Verdict Donut
+      const verdicts = (overall && overall.verdict_distribution) ? overall.verdict_distribution : {};
+      const vTrue = verdicts['TRUE'] || verdicts['True'] || 0;
+      const vFalse = verdicts['FALSE'] || verdicts['False'] || 0;
+      let vOther = 0;
+      for (const [k, v] of Object.entries(verdicts)) {
+        if (!['TRUE', 'True', 'FALSE', 'False'].includes(k)) vOther += v;
+      }
+      document.getElementById('overallStatTrue').textContent = vTrue;
+      document.getElementById('overallStatFalse').textContent = vFalse;
+      document.getElementById('overallStatOther').textContent = vOther;
+
+      if (typeof Chart !== 'undefined') {
+        const vCtx = document.getElementById('overallVerdictChart').getContext('2d');
+        const vTotal = vTrue + vFalse + vOther;
+        const vVals = vTotal === 0 ? [1, 0, 0] : [vTrue, vFalse, vOther];
+        const vColors = vTotal === 0
+          ? ['rgba(255, 255, 255, 0.1)', 'rgba(255, 255, 255, 0.05)', 'rgba(255, 255, 255, 0.05)']
+          : ['#10b981', '#f43f5e', '#f59e0b'];
+
+        if (overallVerdictChartInstance) {
+          overallVerdictChartInstance.data.datasets[0].data = vVals;
+          overallVerdictChartInstance.data.datasets[0].backgroundColor = vColors;
+          overallVerdictChartInstance.update();
+        } else {
+          overallVerdictChartInstance = new Chart(vCtx, {
+            type: 'doughnut',
+            data: {
+              labels: ['True', 'False', 'Inconclusive / Other'],
+              datasets: [{ data: vVals, backgroundColor: vColors, borderWidth: 0, hoverOffset: 4 }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '72%',
+              plugins: { legend: { display: false } }
+            }
+          });
+        }
+      }
+
+      // Cache Footprint
+      const cf = (overall && overall.cache_footprint) ? overall.cache_footprint : {};
+      const temporal = cf.by_temporal_type || {};
+      let cacheHtml = `
+        <div class="cache-pill">Cached Verdicts: <strong>${Number(cf.cached_results || 0).toLocaleString()}</strong></div>
+        <div class="cache-pill">Cached Evidence Entries: <strong>${Number(cf.cached_evidence || 0).toLocaleString()}</strong></div>
+      `;
+      for (const [tType, cnt] of Object.entries(temporal)) {
+        cacheHtml += `<div class="cache-pill">${escapeHtml(tType)}: <strong>${Number(cnt).toLocaleString()}</strong></div>`;
+      }
+      document.getElementById('cacheFootprintPills').innerHTML = cacheHtml;
+
+      // All-Time Top Claims
+      const claims = (overall && overall.top_claims) ? overall.top_claims : [];
+      const tbody = document.getElementById('overallTopClaimsTableBody');
+      if (claims.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No historical claims recorded yet.</td></tr>';
+      } else {
+        tbody.innerHTML = claims.map(c => {
+          const v = (c.verdict || 'UNVERIFIED').toUpperCase();
+          let vClass = 'verdict-inconclusive';
+          if (v.includes('TRUE')) vClass = 'verdict-true';
+          else if (v.includes('FALSE') || v.includes('MISLEADING')) vClass = 'verdict-false';
+          const execTag = c.is_cached ? '<span class="tag-cached">Cached</span>' : '<span class="tag-fresh">Fresh Run</span>';
+          return `
+            <tr>
+              <td><div class="claim-text-preview" title="${escapeHtml(c.claim)}">"${escapeHtml(c.claim)}"</div></td>
+              <td><span class="verdict-tag ${vClass}">${escapeHtml(c.verdict)}</span></td>
+              <td>${execTag}</td>
+              <td class="mono-cell">${c.latency ? c.latency + 's' : '0.01s'}</td>
+              <td class="mono-cell" style="font-weight: 700; color: #fff;">${c.count || 1}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderDailyClaimsChart(dailyList) {
+      if (typeof Chart === 'undefined') return;
+      const ctx = document.getElementById('dailyClaimsChart').getContext('2d');
+      const sliced = dailyRangeDays > 0 ? dailyList.slice(-dailyRangeDays) : dailyList;
+      const labels = sliced.length > 0 ? sliced.map(d => d.date) : ['No Data'];
+      const completed = sliced.length > 0 ? sliced.map(d => d.completed || 0) : [0];
+      const failed = sliced.length > 0 ? sliced.map(d => d.failed || 0) : [0];
+
+      if (dailyClaimsChartInstance) {
+        dailyClaimsChartInstance.data.labels = labels;
+        dailyClaimsChartInstance.data.datasets[0].data = completed;
+        dailyClaimsChartInstance.data.datasets[1].data = failed;
+        dailyClaimsChartInstance.update();
+      } else {
+        dailyClaimsChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: labels,
+            datasets: [
+              { label: 'Completed', data: completed, backgroundColor: 'rgba(139, 92, 246, 0.75)', borderRadius: 4 },
+              { label: 'Failed', data: failed, backgroundColor: 'rgba(244, 63, 94, 0.75)', borderRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#9ca3af', font: { size: 11 } } } },
+            scales: {
+              x: { stacked: true, grid: { color: 'rgba(255, 255, 255, 0.04)' }, ticks: { color: '#9ca3af', font: { family: 'JetBrains Mono', size: 11 } } },
+              y: { stacked: true, beginAtZero: true, grid: { color: 'rgba(255, 255, 255, 0.04)' }, ticks: { color: '#9ca3af', precision: 0, font: { family: 'JetBrains Mono', size: 11 } } }
+            }
+          }
+        });
+      }
+    }
+
+    // Render Tab 3: Users & Activity
+    function setUserFilter(mode, btnEl) {
+      userFilterMode = mode;
+      if (btnEl && btnEl.parentElement) {
+        btnEl.parentElement.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+        btnEl.classList.add('active');
+      }
+      renderFilteredUsers();
+    }
+
+    function renderUsersTab(overall) {
+      const ov = (overall && overall.overview) ? overall.overview : {};
+      document.getElementById('kpiUsersTabTotal').textContent = Number(ov.total_users || 0).toLocaleString();
+      document.getElementById('kpiUsersTabVerified').textContent = Number(ov.verified_users || 0).toLocaleString();
+      document.getElementById('kpiUsersTabUnverified').textContent = Number(ov.unverified_users || 0).toLocaleString();
+      document.getElementById('kpiUsersTabLogins').textContent = Number(ov.total_logins || 0).toLocaleString();
+      renderFilteredUsers();
+    }
+
+    function renderFilteredUsers() {
+      const tbody = document.getElementById('usersTableBody');
+      const users = (cachedOverallData && Array.isArray(cachedOverallData.users)) ? [...cachedOverallData.users] : [];
+      const query = (document.getElementById('userSearchInput').value || '').trim().toLowerCase();
+      const sortBy = document.getElementById('userSortSelect').value;
+
+      const filtered = users.filter(u => {
+        if (userFilterMode === 'verified' && !u.is_verified) return false;
+        if (userFilterMode === 'unverified' && u.is_verified) return false;
+        if (query && !(u.email || '').toLowerCase().includes(query)) return false;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortBy === 'last_login') return String(b.last_login || '').localeCompare(String(a.last_login || ''));
+        if (sortBy === 'newest') return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+        return (b.claims_run || 0) - (a.claims_run || 0);
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No matching users found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(u => {
+        const statusPill = u.is_verified
+          ? '<span class="verdict-tag verdict-true">Verified</span>'
+          : '<span class="verdict-tag verdict-inconclusive">Unverified</span>';
+        return `
+          <tr>
+            <td style="font-weight: 600; color: #fff;">${escapeHtml(u.email)}</td>
+            <td>${statusPill}</td>
+            <td class="mono-cell">${escapeHtml(u.created_at || '—')}</td>
+            <td class="mono-cell">${escapeHtml(u.last_login || 'Never')}</td>
+            <td class="mono-cell">${u.login_count || 0}</td>
+            <td class="mono-cell" style="font-weight: 700; color: #fff;">${u.claims_run || 0}</td>
+            <td class="mono-cell">${u.claims_run > 0 ? (u.avg_latency + 's') : '—'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Render Tab 4: Groq Key Diagnostics
+    function renderKeyDiagnostics(keysData) {
+      const keysMap = (keysData && keysData.keys) ? keysData.keys : {};
+      const summary = (keysData && keysData.summary) ? keysData.summary : {};
+      const errorLog = (keysData && keysData.error_log) ? keysData.error_log : [];
+
+      const totalKeys = summary.total_keys !== undefined ? summary.total_keys : Object.keys(keysMap).length;
+      const healthyKeys = summary.healthy_keys !== undefined ? summary.healthy_keys : totalKeys;
+      const rateLimitedKeys = summary.rate_limited_keys || 0;
+      const errorsToday = summary.errors_today || 0;
+
+      document.getElementById('keyPoolSummaryPills').innerHTML = `
+        <div class="cache-pill">Configured: <strong>${totalKeys}</strong></div>
+        <div class="cache-pill">Healthy: <strong style="color: #34d399;">${healthyKeys}</strong></div>
+        <div class="cache-pill">Rate Limited: <strong style="color: ${rateLimitedKeys > 0 ? '#fbbf24' : '#34d399'};">${rateLimitedKeys}</strong></div>
+        <div class="cache-pill">Errors Today: <strong style="color: ${errorsToday > 0 ? '#fb7185' : '#34d399'};">${errorsToday}</strong></div>
+      `;
+
+      const entries = Object.entries(keysMap).map(([k, stat]) => ({
+        displayName: formatKeyDisplayName(k),
+        ...stat
+      }));
+      entries.sort((a, b) => (a.index || 999) - (b.index || 999) || a.displayName.localeCompare(b.displayName, undefined, { numeric: true }));
+
+      const gridEl = document.getElementById('keyCardsGrid');
+      if (entries.length === 0) {
+        gridEl.innerHTML = '<div class="glass" style="padding: 20px; color: var(--text-muted);">No Groq API keys configured in environment.</div>';
+      } else {
+        gridEl.innerHTML = entries.map(stat => {
+          const isRateLimited = Boolean(stat.is_rate_limited);
+          const errorsAllTime = stat.error_count || 0;
+          const errToday = stat.errors_today || 0;
+          const isHealthy = !isRateLimited && errToday === 0;
+
+          let statusBadge = '<span class="key-status-indicator key-operational">Operational</span>';
+          if (isRateLimited) {
+            statusBadge = '<span class="key-status-indicator key-rate-limited">Rate Limited</span>';
+          } else if (errToday > 0) {
+            statusBadge = '<span class="key-status-indicator key-degraded">Errors Today</span>';
+          }
+
+          const roleBadge = stat.role === 'paid_fallback'
+            ? '<span class="role-badge role-paid">Paid Fallback</span>'
+            : (stat.role === 'historical'
+              ? '<span class="role-badge role-free">Historical</span>'
+              : '<span class="role-badge role-free">Free Pool</span>');
+
+          const cooldowns = Array.isArray(stat.cooldowns) ? stat.cooldowns : [];
+          const cooldownHtml = cooldowns.length > 0
+            ? `<div class="cooldown-list">${cooldowns.map(cd => `<span class="cooldown-pill">${escapeHtml(cd.model_label || cd.model)}: ${cd.remaining_seconds}s</span>`).join('')}</div>`
+            : '';
+
+          return `
+            <div class="glass key-card">
+              <div class="key-card-header">
+                <div class="key-id-badge">
+                  ${escapeHtml(stat.displayName)}
+                  ${roleBadge}
+                </div>
+                ${statusBadge}
+              </div>
+              ${cooldownHtml}
+              <div class="key-stats-row">
+                <span class="key-stat-label">Errors Today / All-Time:</span>
+                <span class="key-stat-value" style="color: ${isHealthy ? '#34d399' : '#fb7185'};">
+                  ${errToday} / ${errorsAllTime}
+                </span>
+              </div>
+              <div class="key-stats-row">
+                <span class="key-stat-label">Last Error Timestamp:</span>
+                <span class="key-stat-value" style="font-size: 0.76rem;">
+                  ${stat.last_error ? escapeHtml(stat.last_error) : 'None (Healthy)'}
+                </span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Render Error Log Table
+      const tbody = document.getElementById('keyErrorsTableBody');
+      if (!errorLog || errorLog.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="4" class="empty-state" style="color: #34d399;">
+              All Groq rotating API keys operating normally. 0 provider errors or rate limits recorded.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = errorLog.map(item => {
+        const keyNameFormatted = formatKeyDisplayName(item.key_name);
+        return `
+          <tr>
+            <td class="mono-cell">${escapeHtml(item.timestamp || '—')}</td>
+            <td><strong style="color: #ddd6fe; font-family: 'JetBrains Mono', monospace;">${escapeHtml(keyNameFormatted)}</strong></td>
+            <td><span style="color: #fb7185; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;">${escapeHtml(item.error_details || 'HTTP Error / Timeout')}</span></td>
+            <td><div class="claim-text-preview" title="${escapeHtml(item.claim_preview || '')}">${escapeHtml(item.claim_preview || 'N/A — Pre-verification check')}</div></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Utility: HTML escape
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Initialize on Page Load
+    window.addEventListener('DOMContentLoaded', () => {
+      const token = getAdminToken();
+      if (!token) {
+        showAuthModal();
+      } else {
+        fetchDashboardData();
+      }
+
+      // Auto-refresh interval (30 seconds)
+      refreshTimer = setInterval(() => {
+        if (getAdminToken()) {
+          fetchDashboardData();
+        }
+      }, 30000);
+    });
+  </script>
+</body>
+</html>

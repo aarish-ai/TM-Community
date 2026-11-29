@@ -1,7 +1,7 @@
 from unittest.mock import patch, MagicMock
 from truth_mirror.retrieval_nonwestern import NonWesternRSSConnector
 
-@patch('truth_mirror.retrieval_nonwestern.get_session')
+@patch('truth_mirror.retrieval_news.get_session')
 @patch('urllib.request.urlopen')
 def test_nonwestern_connector_handles_4mb_file(mock_urlopen, mock_get_session):
     connector = NonWesternRSSConnector("Mock", "mock.com", "Unknown")

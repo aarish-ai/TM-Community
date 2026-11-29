@@ -9,9 +9,10 @@ from typing import List, Dict, Any, Optional
 
 from truth_mirror.run_tracker import tracker
 from truth_mirror.rate_limiter import llm_sync_limiter
-from truth_mirror.utils import parse_llm_json
+from truth_mirror.utils import parse_llm_json, get_openrouter_referer
 from truth_mirror.key_rotator import get_current_key, rotate_gemini_key
-from truth_mirror.groq_router import call_groq_with_key_rotation
+from truth_mirror.groq_router import call_groq_with_model_fallback
+from truth_mirror.model_config import GROQ_ANALYSIS_PRIMARY, GROQ_ANALYSIS_FALLBACK_1
 
 logger = logging.getLogger(__name__)
 
@@ -34,26 +35,38 @@ class LLMFallbackChain:
         return parse_llm_json(content)
 
     def _call_groq(self, prompt: str) -> Optional[Any]:
-        model = self.models.get("groq")
-        if not model: return None
-        
+        groq_cfg = self.models.get("groq")
+        if not groq_cfg:
+            return None
+
+        if isinstance(groq_cfg, list):
+            models = groq_cfg
+        elif groq_cfg == GROQ_ANALYSIS_PRIMARY:
+            models = [GROQ_ANALYSIS_PRIMARY, GROQ_ANALYSIS_FALLBACK_1]
+        else:
+            models = [groq_cfg]
+
         prompt = prompt + "\n\nReturn ONLY a valid JSON object. Do not include any conversational text."
-        
-        payload = {
-            "model": model,
+
+        payload_template = {
             "messages": [{"role": "user", "content": prompt}],
             "temperature": self.temperature,
-            "max_tokens": self.max_tokens
+            "max_tokens": self.max_tokens,
         }
-        
-        content, status = call_groq_with_key_rotation(payload=payload, timeout=60, log_prefix=f"[{self.tracker_module}]")
+
+        content, status, model_used = call_groq_with_model_fallback(
+            models=models,
+            payload_template=payload_template,
+            timeout=60,
+            log_prefix=f"[{self.tracker_module}]",
+        )
         if status == "success" and content:
             parsed = self._parse_json(content)
             if parsed is not None:
-                tracker.record(self.tracker_module, model, "groq", "success")
+                tracker.record(self.tracker_module, model_used or models[0], "groq", "success")
                 return parsed
-        
-        tracker.record(self.tracker_module, model, "groq", "failed")
+
+        tracker.record(self.tracker_module, models[0], "groq", "failed")
         return None
 
     def _call_gemini(self, prompt: str) -> Optional[Any]:
@@ -73,12 +86,17 @@ class LLMFallbackChain:
                 api_key = get_current_key()
                 if not api_key:
                     break
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
                 
                 from truth_mirror.rate_limiter import llm_sync_limiter
                 llm_sync_limiter.wait()
                 
-                response = requests.post(url, json=gemini_payload, headers={"Content-Type": "application/json"}, timeout=30)
+                response = requests.post(
+                    url,
+                    json=gemini_payload,
+                    headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+                    timeout=30
+                )
                 if response.status_code == 429:
                     wait_time = (2 ** attempt) + 1
                     logger.warning(f"[{self.tracker_module}] Gemini Rate limited. Waiting {wait_time}s.")
@@ -123,7 +141,7 @@ class LLMFallbackChain:
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
-            "HTTP-Referer": "https://truthmirror.app",
+            "HTTP-Referer": get_openrouter_referer(),
             "X-Title": "Truth Mirror"
         }
         

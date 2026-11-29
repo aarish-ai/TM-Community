@@ -6,11 +6,14 @@ from typing import List, Dict, Any
 from truth_mirror.models import GeopoliticalResult
 
 class TestingLogger:
+    __test__ = False
+
     def __init__(self):
         os.makedirs("misc", exist_ok=True)
         self.log_file = "misc/testing.md"
         self.count_file = "misc/testing_run_count.txt"
         self._lock = threading.Lock()
+        self.enabled = os.environ.get("DEBUG_LOGGING", "").lower() in ("1", "true")
 
     def _get_and_increment_run_count(self) -> int:
         count = 1
@@ -27,6 +30,8 @@ class TestingLogger:
         return count
 
     def log_run(self, claim: str, result: GeopoliticalResult, model_events: List[Dict[str, Any]], elapsed_seconds: float):
+        if not self.enabled:
+            return
         with self._lock:
             run_count = self._get_and_increment_run_count()
             utc_now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")

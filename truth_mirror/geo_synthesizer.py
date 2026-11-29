@@ -13,6 +13,7 @@ except ImportError:
 
 from truth_mirror.model_config import OPENROUTER_SYNTHESIZER_FALLBACK
 from truth_mirror.utils import parse_llm_json
+from truth_mirror.security import validate_verdict, escape_html_entities
 
 from truth_mirror.models import (
     GeopoliticalResult,
@@ -291,7 +292,7 @@ class GeoSynthesizer:
                 is_geopolitical=True,
                 verdict="Unclear",
                 confidence=0.0,
-                verdict_reasoning=f"Synthesis failed due to API or parsing error: {last_error}",
+                verdict_reasoning="Synthesis could not be completed due to upstream provider errors. Please try again.",
             )
 
         # Parse Story
@@ -302,18 +303,18 @@ class GeoSynthesizer:
             for a in s_data.get("key_actors", []):
                 actors.append(
                     GeoActor(
-                        name=a.get("name", ""),
-                        role=a.get("role", ""),
-                        stated_position=a.get("stated_position", "")
+                        name=escape_html_entities(a.get("name", "")),
+                        role=escape_html_entities(a.get("role", "")),
+                        stated_position=escape_html_entities(a.get("stated_position", ""))
                     )
                 )
             story_obj = GeoStory(
-                headline=s_data.get("headline", ""),
-                background=s_data.get("background", ""),
-                current_situation=s_data.get("current_situation", ""),
+                headline=escape_html_entities(s_data.get("headline", "")),
+                background=escape_html_entities(s_data.get("background", "")),
+                current_situation=escape_html_entities(s_data.get("current_situation", "")),
                 key_actors=actors,
-                timeline_hints=s_data.get("timeline_hints", []),
-                sources_agreeing_on=s_data.get("sources_agreeing_on", "")
+                timeline_hints=[escape_html_entities(h) for h in s_data.get("timeline_hints", [])],
+                sources_agreeing_on=escape_html_entities(s_data.get("sources_agreeing_on", ""))
             )
 
         # Parse Dispute Analysis
@@ -325,28 +326,28 @@ class GeoSynthesizer:
             for n in d_data.get("narratives", []):
                 narratives.append(
                     GeoNarrative(
-                        bloc=n.get("bloc", ""),
-                        claim=n.get("claim", ""),
-                        evidence_strength=n.get("evidence_strength", ""),
-                        key_evidence=n.get("key_evidence", []),
-                        known_bias=n.get("known_bias", "")
+                        bloc=escape_html_entities(n.get("bloc", "")),
+                        claim=escape_html_entities(n.get("claim", "")),
+                        evidence_strength=escape_html_entities(n.get("evidence_strength", "")),
+                        key_evidence=[escape_html_entities(e) for e in n.get("key_evidence", [])],
+                        known_bias=escape_html_entities(n.get("known_bias", ""))
                     )
                 )
             dispute_obj = GeoDisputeAnalysis(
-                undisputed_facts=d_data.get("undisputed_facts", []),
-                contested_claims=d_data.get("contested_claims", []),
+                undisputed_facts=[escape_html_entities(f) for f in d_data.get("undisputed_facts", [])],
+                contested_claims=[escape_html_entities(c) for c in d_data.get("contested_claims", [])],
                 narratives=narratives,
-                most_likely_ground_truth=d_data.get("most_likely_ground_truth", ""),
-                ground_truth_confidence=d_data.get("ground_truth_confidence", ""),
-                ground_truth_reasoning=d_data.get("ground_truth_reasoning", "")
+                most_likely_ground_truth=escape_html_entities(d_data.get("most_likely_ground_truth", "")),
+                ground_truth_confidence=escape_html_entities(d_data.get("ground_truth_confidence", "")),
+                ground_truth_reasoning=escape_html_entities(d_data.get("ground_truth_reasoning", ""))
             )
 
         return GeopoliticalResult(
             original_claim=claim,
             is_geopolitical=True,
-            verdict=data.get("verdict", "Unclear"),
+            verdict=validate_verdict(data.get("verdict"), default="Unclear"),
             confidence=float(data.get("confidence", 0.0)),
-            verdict_reasoning=data.get("verdict_reasoning", ""),
+            verdict_reasoning=escape_html_entities(data.get("verdict_reasoning", "")),
             source_agreement_level=data.get("source_agreement_level", "none"),
             story=story_obj,
             has_dispute=has_dispute,
@@ -356,4 +357,7 @@ class GeoSynthesizer:
             sub_claims=sub_claims or [],
             evidence_count=evidence_count
         )
+
+
+GeopoliticalSynthesizer = GeoSynthesizer
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import os
+import time
 from typing import Any
 from pathlib import Path
 
@@ -14,6 +15,7 @@ class EvidenceCache:
 
     def __init__(self, db_path: str = None):
         self.db_path = db_path or os.environ.get("CACHE_DB_PATH", ".tm_cache.db")
+        self._last_cleanup = time.time()
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
@@ -115,25 +117,52 @@ class EvidenceCache:
                 (claim_key, json.dumps(data), temporal_type, expires_at)
             )
 
+    def get_active_results(self, limit: int = 15) -> list[dict]:
+        """Fetch unexpired result cache entries ordered by newest timestamp."""
+        from datetime import datetime, timezone
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            cursor = conn.execute(
+                """
+                SELECT data FROM result_cache
+                WHERE expires_at > ?
+                ORDER BY timestamp DESC
+                LIMIT ?
+                """,
+                (now_iso, limit)
+            )
+            rows = cursor.fetchall()
+
+        results = []
+        for row in rows:
+            try:
+                results.append(json.loads(row[0]))
+            except Exception:
+                continue
+        return results
+
+    def maybe_cleanup(self, interval_seconds: int = 3600) -> int:
+        """Run cleanup_expired_results at most once every interval_seconds."""
+        now = time.time()
+        if now - getattr(self, "_last_cleanup", 0.0) < interval_seconds:
+            return 0
+        self._last_cleanup = now
+        try:
+            return self.cleanup_expired_results()
+        except Exception:
+            return 0
+
     def cleanup_expired_results(self) -> int:
-        """Delete expired result cache entries and old raw cache entries. Returns count deleted."""
+        """Delete old raw cache entries while preserving result_cache rows for permanent /claim/ SEO snapshots."""
         from datetime import datetime, timezone, timedelta
         now = datetime.now(timezone.utc)
         with self._connect() as conn:
-            cursor1 = conn.execute(
-                "DELETE FROM result_cache WHERE expires_at < ?",
-                (now.isoformat(),)
-            )
-            deleted_results = cursor1.rowcount
-            
             cutoff = (now - timedelta(days=3)).isoformat()
             cursor2 = conn.execute(
                 "DELETE FROM cache WHERE timestamp < ?",
                 (cutoff,)
             )
-            deleted_raw = cursor2.rowcount
-            
-            return deleted_results + deleted_raw
+            return cursor2.rowcount
 
     @staticmethod
     def normalize_claim_key(claim: str) -> str:

@@ -27,6 +27,10 @@ def test_source_analyzer_payload_max_tokens_budget(mock_call):
     called_payload = mock_call.call_args[1]["payload"]
     assert called_payload["max_tokens"] <= 2048, f"max_tokens should be <= 2048 to stay under TPM limit, got {called_payload['max_tokens']}"
 
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
 @patch("truth_mirror.groq_router.call_groq_with_key_rotation")
 @pytest.mark.anyio
 async def test_verdict_engine_groq_max_tokens_budget(mock_call):
@@ -40,15 +44,15 @@ async def test_verdict_engine_groq_max_tokens_budget(mock_call):
     called_payload = mock_call.call_args[1]["payload"]
     assert called_payload["max_tokens"] <= 2048, f"VerdictEngine max_tokens should be <= 2048, got {called_payload['max_tokens']}"
 
-@patch("truth_mirror.geo_query_generator.call_groq_with_key_rotation")
+@patch("truth_mirror.geo_query_generator.call_groq_with_model_fallback")
 def test_geo_query_generator_json_object_schema(mock_call):
-    mock_call.return_value = ('{"queries": ["q1", "q2", "q3", "q4"]}', "success")
+    mock_call.return_value = ('{"queries": ["q1", "q2", "q3", "q4"]}', "success", GROQ_SIMPLE_MODEL)
     gen = GeoQueryGenerator()
     
     queries = gen.generate("test sub-claim", ["Party A"], "dispute")
     
     assert mock_call.called
-    called_payload = mock_call.call_args[1]["payload"]
+    called_payload = mock_call.call_args[1]["payload_template"]
     assert called_payload.get("response_format") == {"type": "json_object"}, "GeoQueryGenerator must use json_object response format"
     assert len(queries) == 4
     assert queries == ["q1", "q2", "q3", "q4"]

@@ -1,9 +1,9 @@
 import os
 import json
 import logging
-from truth_mirror.groq_router import GROQ_SIMPLE_MODEL, GROQ_SIMPLE_FALLBACK, get_model_label, call_groq_with_key_rotation
+from truth_mirror.groq_router import GROQ_SIMPLE_MODEL, GROQ_SIMPLE_FALLBACK, get_model_label, call_groq_with_model_fallback
 from truth_mirror.run_tracker import tracker
-from truth_mirror.utils import parse_llm_json
+from truth_mirror.utils import parse_llm_json, get_openrouter_referer
 import requests
 import re
 import time
@@ -39,65 +39,33 @@ Claim: "{claim}"
 Output JSON:"""
         
         def _call_groq(prompt_str: str) -> list | None:
-            payload = {
-                "model": GROQ_SIMPLE_MODEL,
+            payload_template = {
                 "messages": [{"role": "user", "content": prompt_str}],
                 "temperature": 0.1,
                 "max_tokens": 1024,
-                "response_format": {"type": "json_object"}
+                "response_format": {"type": "json_object"},
             }
 
-            content, status = call_groq_with_key_rotation(
-                payload=payload,
+            content, status, model_used = call_groq_with_model_fallback(
+                models=[GROQ_SIMPLE_MODEL, GROQ_SIMPLE_FALLBACK],
+                payload_template=payload_template,
                 timeout=25,
-                log_prefix="[LocalDecomposer]"
+                log_prefix="[LocalDecomposer]",
             )
 
+            used_model = model_used or GROQ_SIMPLE_MODEL
             if status != "success" or content is None:
                 record_status = "rate_limited" if status == "rate_limited" else "failed"
-                tracker.record("decomposer", GROQ_SIMPLE_MODEL, "groq", record_status)
-
-                # Try GROQ_SIMPLE_FALLBACK before giving up on Groq
-                logger.info(f"[LocalDecomposer] Primary 8b failed. Trying fallback 8b "
-                            f"({GROQ_SIMPLE_FALLBACK}).")
-                fallback_payload = payload.copy()
-                fallback_payload["model"] = GROQ_SIMPLE_FALLBACK
-
-                content, status = call_groq_with_key_rotation(
-                    payload=fallback_payload,
-                    timeout=25,
-                    log_prefix="[LocalDecomposer-fallback]"
-                )
-
-                if status != "success" or content is None:
-                    tracker.record("decomposer", GROQ_SIMPLE_FALLBACK, "groq",
-                                   "rate_limited" if status == "rate_limited" else "failed")
-                    return None
-
-                try:
-                    parsed = parse_llm_json(content)
-                    if parsed is None:
-                        raise ValueError("Failed to parse LLM JSON")
-                    tracker.record("decomposer", GROQ_SIMPLE_FALLBACK, "groq", "fallback_used")
-                    if isinstance(parsed, dict) and "sub_claims" in parsed and isinstance(parsed["sub_claims"], list):
-                        return parsed["sub_claims"]
-                    if isinstance(parsed, list):
-                        return parsed
-                    for key in parsed:
-                        if isinstance(parsed[key], list):
-                            return parsed[key]
-                    return None
-                except Exception as e:
-                    logger.warning(f"[LocalDecomposer] Fallback 8b parse failed: {e}")
-                    tracker.record("decomposer", GROQ_SIMPLE_FALLBACK, "groq", "failed")
-                    return None
+                tracker.record("decomposer", used_model, "groq", record_status)
+                return None
 
             try:
                 parsed = parse_llm_json(content)
                 if parsed is None:
                     raise ValueError("Failed to parse LLM JSON")
                 logger.info("[LocalDecomposer] Groq call succeeded.")
-                tracker.record("decomposer", GROQ_SIMPLE_MODEL, "groq", "success")
+                rec_status = "success" if used_model == GROQ_SIMPLE_MODEL else "fallback_used"
+                tracker.record("decomposer", used_model, "groq", rec_status)
                 if isinstance(parsed, dict) and "sub_claims" in parsed and isinstance(parsed["sub_claims"], list):
                     return parsed["sub_claims"]
                 if isinstance(parsed, list):
@@ -108,7 +76,7 @@ Output JSON:"""
                 return None
             except Exception as e:
                 logger.warning(f"[LocalDecomposer] Failed to parse Groq response: {e}")
-                tracker.record("decomposer", GROQ_SIMPLE_MODEL, "groq", "failed")
+                tracker.record("decomposer", used_model, "groq", "failed")
                 return None
 
         try:
@@ -124,7 +92,7 @@ Output JSON:"""
                 headers = {
                     "Authorization": f"Bearer {OPENROUTER_API_KEY}",
                     "Content-Type": "application/json",
-                    "HTTP-Referer": "https://truthmirror.app",
+                    "HTTP-Referer": get_openrouter_referer(),
                     "X-Title": "Truth Mirror"
                 }
                 payload = {

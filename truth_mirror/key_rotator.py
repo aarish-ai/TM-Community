@@ -42,7 +42,8 @@ def rotate_gemini_key():
         init_keys() 
         if _gemini_key_cycle and len(_gemini_keys) > 1:
             _current_key = next(_gemini_key_cycle)
-            logger.info(f"[KeyRotator] Switched to new Gemini API Key: {_current_key[:10]}...")
+            key_idx = (_gemini_keys.index(_current_key) + 1) if _current_key in _gemini_keys else 1
+            logger.info(f"[KeyRotator] Rotated to Gemini API Key #{key_idx}/{len(_gemini_keys)}")
             return True
         return False
         

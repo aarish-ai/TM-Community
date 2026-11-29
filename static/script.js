@@ -1,3 +1,10 @@
+function trackGAEvent(eventName, params = {}) {
+  if (typeof window.gtag === 'function') {
+    window.gtag('event', eventName, params);
+  }
+}
+window.trackGAEvent = trackGAEvent;
+
 document.addEventListener("DOMContentLoaded", () => {
     const loginScreen = document.getElementById("loginScreen");
     const mainApp = document.getElementById("mainApp");
@@ -547,6 +554,14 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
+    // Track user feedback clicks
+    document.addEventListener("click", (e) => {
+      const feedbackTarget = e.target.closest('.feedback-btn, a[href*="forms.gle"]');
+      if (feedbackTarget) {
+        trackGAEvent('feedback_submitted', { event_category: 'feedback' });
+      }
+    });
+
     // Toggle Accordion function
     window.toggleAccordion = function(element) {
       const parent = element.parentElement;
@@ -735,6 +750,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const claim = elements.claimInput.value.trim();
       if (!claim) return;
 
+      trackGAEvent('run_verification', { event_category: 'engagement' });
+
       // Acquire wake lock to keep screen on during 2–4 min verification
       await requestWakeLock();
 
@@ -752,13 +769,14 @@ document.addEventListener("DOMContentLoaded", () => {
       elements.verdictBanner.style.borderColor = '';
 
 
+      const isCachedRun = !!window._tm_bypass_guest_check || new URLSearchParams(window.location.search).get("is_cached") === "1";
+
       // Show skeleton and pipeline tracker
       elements.dashboard.style.display = 'grid';
       document.getElementById('skeletonContainer').style.display = 'block';
       const rc = document.getElementById('resultsContainer');
       if (rc) rc.style.display = 'none';
-      elements.pipelineTracker.style.display = 'block';
-      
+
       elements.loadingStatus.style.fontSize = '0.75rem';
       elements.loadingStatus.style.opacity = '0.5';
 
@@ -790,6 +808,14 @@ document.addEventListener("DOMContentLoaded", () => {
       let currentStage = "idle";
       let stageCounter = 0;
       let funMsgIdx = 0;
+
+      if (isCachedRun) {
+        elements.pipelineTracker.style.display = 'none';
+        elements.loadingStatus.textContent = "Checking verification cache...";
+      } else {
+        elements.pipelineTracker.style.display = 'block';
+        elements.loadingStatus.textContent = STAGE_MESSAGES[currentStage];
+      }
 
       const requestId = crypto.randomUUID();
 
@@ -849,7 +875,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const data = await res.json();
             
             if (data.stage === "completed" || data.stage === "failed") {
-              clearInterval(mInt);
+              if (mInt) clearInterval(mInt);
               await finalizeVerification();
               
               if (data.stage === "failed" || (data.result && data.result.error)) {
@@ -935,8 +961,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       };
 
-      elements.loadingStatus.textContent = STAGE_MESSAGES[currentStage];
-      const mInt = setInterval(pollStatus, 1500);
+      let mInt = null;
 
       const existingError = document.getElementById("errorPanel");
       if (existingError) existingError.style.display = "none";
@@ -964,11 +989,27 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         }
         if (!res.ok && res.status !== 202) {
-          clearInterval(mInt);
+          if (mInt) clearInterval(mInt);
           await finalizeVerification();
-          if (res.status === 503) {
-            const errData = await res.json();
+          if (res.status === 429) {
+            const errData = await res.json().catch(() => ({}));
             showErrorPanel(
+              errData.error || 
+              "Daily guest limit reached (1 claim per day). Please sign up for a free account to verify unlimited claims."
+            );
+            return;
+          }
+          if (res.status === 400) {
+            const errData = await res.json().catch(() => ({}));
+            showErrorPanel(
+              errData.error || "Invalid claim submission. Please check your claim length and try again."
+            );
+            return;
+          }
+          if (res.status === 503) {
+            const errData = await res.json().catch(() => ({}));
+            showErrorPanel(
+              errData.error ||
               errData.verdict_data?.one_line_verdict || 
               "The system is under heavy load. Please try again in a few minutes."
             );
@@ -980,15 +1021,21 @@ document.addEventListener("DOMContentLoaded", () => {
         if (res.status === 200) {
             const data = await res.json();
             if (data.stage === "completed" || data.result) {
-                clearInterval(mInt);
+                if (mInt) clearInterval(mInt);
                 await finalizeVerification();
                 renderDashboard(data.result || data);
                 return;
             }
         }
+
+        if (res.status === 202) {
+            elements.pipelineTracker.style.display = 'block';
+            elements.loadingStatus.textContent = STAGE_MESSAGES[currentStage] || "Processing...";
+            mInt = setInterval(pollStatus, 1500);
+        }
         
       } catch (err) {
-        clearInterval(mInt);
+        if (mInt) clearInterval(mInt);
         await finalizeVerification();
         showErrorPanel(err.message);
       }
@@ -1078,9 +1125,11 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       elements.verdictValue.innerHTML = `<span style="opacity: 0.7;">${verdictIcon}</span> ${rawVerdict}`;
 
+      const existingCacheBadge = elements.verdictBanner.querySelector('.cache-source-badge');
+      if (existingCacheBadge) existingCacheBadge.remove();
       if (data._from_cache) {
           elements.verdictBanner.insertAdjacentHTML('beforeend',
-              '<div style="font-size:0.75rem; color: var(--text-muted); ' +
+              '<div class="cache-source-badge" style="font-size:0.75rem; color: var(--text-muted); ' +
               'margin-top: 0.5rem; opacity: 0.6;">⚡ Retrieved from cache</div>'
           );
       }

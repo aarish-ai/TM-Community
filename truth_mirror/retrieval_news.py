@@ -24,6 +24,7 @@ def get_session():
 
 from truth_mirror.models import EvidenceItem
 from truth_mirror.caching import EvidenceCache
+from truth_mirror.security import is_safe_url
 import os
 import logging
 import trafilatura
@@ -53,7 +54,57 @@ USER_AGENTS = [
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 ]
 
-EXTRACTION_CACHE = {}
+import collections
+from typing import Any
+
+class ThreadSafeLRUCache:
+    def __init__(self, maxsize: int = 500):
+        self._maxsize = maxsize
+        self._cache = collections.OrderedDict()
+        self._lock = threading.Lock()
+
+    def __contains__(self, key: str) -> bool:
+        with self._lock:
+            return key in self._cache
+
+    def __getitem__(self, key: str) -> str:
+        with self._lock:
+            val = self._cache[key]
+            self._cache.move_to_end(key)
+            return val
+
+    def __setitem__(self, key: str, value: str) -> None:
+        with self._lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+            self._cache[key] = value
+            if len(self._cache) > self._maxsize:
+                self._cache.popitem(last=False)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        with self._lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+                return self._cache[key]
+            return default
+
+    def clear(self) -> None:
+        with self._lock:
+            self._cache.clear()
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._cache)
+
+    def __iter__(self):
+        with self._lock:
+            return iter(list(self._cache.keys()))
+
+    def pop(self, key: str, default: Any = None) -> Any:
+        with self._lock:
+            return self._cache.pop(key, default)
+
+EXTRACTION_CACHE = ThreadSafeLRUCache(maxsize=500)
 
 _wayback_lock = threading.Lock()
 _wayback_last_request = 0.0
@@ -110,21 +161,24 @@ def _is_blocked_domain(url: str) -> bool:
         return False
 
 def _parse_content(content: bytes, content_type: str, url: str) -> str:
+    if len(content) > 5 * 1024 * 1024:
+        logger.warning(f"Document too large ({len(content)} bytes), skipping extraction.")
+        return ""
+
     if "application/pdf" in content_type:
-        reader = PyPDF2.PdfReader(io.BytesIO(content))
-        pdf_text = []
-        for page in reader.pages:
-            page_text = page.extract_text()
-            if page_text:
-                pdf_text.append(page_text)
-        return "\n".join(pdf_text)
+        try:
+            reader = PyPDF2.PdfReader(io.BytesIO(content))
+            pdf_text = []
+            for page in reader.pages:
+                page_text = page.extract_text()
+                if page_text:
+                    pdf_text.append(page_text)
+            return "\n".join(pdf_text)
+        except Exception as e:
+            logger.warning(f"Failed to parse PDF content for {url}: {e}")
+            return ""
     else:
         from truth_mirror.utils import clean_html_payload
-        
-        if len(content) > 5 * 1024 * 1024:
-            logger.warning(f"Document too large for trafilatura ({len(content)} bytes), skipping extraction.")
-            return ""
-            
         content = clean_html_payload(content)
         extracted = trafilatura.extract(content)
         if not extracted or len(extracted.strip()) <= 50:
@@ -142,6 +196,8 @@ def _fetch_via_google_translate(url: str) -> str:
     Uses curl_cffi instead of plain requests to bypass Google's bot detection.
     Falls back to Google Web Cache if Google Translate fails.
     """
+    if not is_safe_url(url):
+        return ""
     # Attempt 1: Google Translate with TLS spoofing
     try:
         gt_url = f"https://translate.google.com/translate?sl=auto&tl=en&u={urllib.parse.quote(url, safe='')}"
@@ -179,6 +235,8 @@ def _fetch_via_amp_cache(url: str) -> str:
     URL format: https://cdn.ampproject.org/c/s/<domain>/<path>
     Falls back to trying the page's /amp version directly.
     """
+    if not is_safe_url(url):
+        return ""
     # Attempt 1: Google AMP Cache
     try:
         parsed = urllib.parse.urlparse(url)
@@ -200,6 +258,8 @@ def _fetch_via_amp_cache(url: str) -> str:
         parsed = urllib.parse.urlparse(url)
         new_path = parsed.path.rstrip("/") + "/amp"
         amp_direct_url = urllib.parse.urlunparse((parsed.scheme, parsed.netloc, new_path, parsed.params, parsed.query, parsed.fragment))
+        if not is_safe_url(amp_direct_url):
+            return ""
         headers = _build_browser_headers()
         resp = get_session().get(amp_direct_url, headers=headers, timeout=15, impersonate="chrome120")
         resp.raise_for_status()
@@ -346,14 +406,17 @@ def _get_selenium_driver():
     options.add_argument("--headless=new")
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
-    options.add_argument("--ignore-certificate-errors")
-    options.add_argument("--ignore-ssl-errors")
     options.add_argument("--disable-blink-features=AutomationControlled")
     options.add_experimental_option("excludeSwitches", ["enable-automation"])
     options.add_experimental_option("useAutomationExtension", False)
     options.add_argument(f"--user-agent={random.choice(USER_AGENTS)}")
-    service = Service(ChromeDriverManager().install())
-    driver = webdriver.Chrome(service=service, options=options)
+
+    remote_url = os.environ.get("SELENIUM_REMOTE_URL")
+    if remote_url:
+        driver = webdriver.Remote(command_executor=remote_url, options=options)
+    else:
+        service = Service(ChromeDriverManager().install())
+        driver = webdriver.Chrome(service=service, options=options)
     driver.execute_script(
         "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"
     )
@@ -454,6 +517,8 @@ def _fetch_via_rss_discovery(url: str) -> str:
 
 def _fetch_via_wayback(url: str) -> str:
     """Fetch article content from Wayback Machine with rate limiting and CDX API."""
+    if not is_safe_url(url):
+        return ""
     max_retries = 3
     for attempt in range(max_retries):
         try:
@@ -479,6 +544,8 @@ def _fetch_via_wayback(url: str) -> str:
             original_url = cdx_data[1][1]
             # id_ suffix tells Wayback to return original content without toolbar
             snapshot_url = f"https://web.archive.org/web/{timestamp}id_/{original_url}"
+            if not is_safe_url(snapshot_url):
+                return ""
             
             _wayback_rate_limit()
             snapshot_resp = get_session().get(snapshot_url, headers=headers, timeout=20, impersonate="chrome120")
@@ -519,6 +586,10 @@ def extract_article_text(url: str) -> str:
 
     On total failure, returns '' silently. Never raises.
     """
+    if not is_safe_url(url):
+        logger.warning(f"[extract_article_text] Blocked unsafe URL: {url}")
+        return ""
+
     if url in EXTRACTION_CACHE:
         return EXTRACTION_CACHE[url]
 
@@ -541,10 +612,15 @@ def extract_article_text(url: str) -> str:
                 resp = get_session().get(url, headers=headers, timeout=15, impersonate="chrome120")
                 resp.raise_for_status()
                 content_type = resp.headers.get("Content-Type", "").lower()
+                is_pdf = "application/pdf" in content_type or url.lower().endswith(".pdf")
                 extracted = _parse_content(resp.content, content_type, url)
                 if extracted and len(extracted.strip()) > 50:
                     text = extracted.strip()
                     logger.info(f"[extract_article_text] Direct fetch: {len(text)} chars from {url}")
+                if is_pdf:
+                    EXTRACTION_CACHE[url] = text
+                    return text
+                if text:
                     break
             except Exception as e:
                 error_msg = str(e)
@@ -708,7 +784,7 @@ class GDELTConnector:
         cache_key = f"gdelt:{clean_query.lower()}"
 
         base_api_url = (
-            "http://api.gdeltproject.org/api/v2/doc/doc?"
+            "https://api.gdeltproject.org/api/v2/doc/doc?"
             + urllib.parse.urlencode({
                 "query": clean_query,
                 "mode": "artlist",

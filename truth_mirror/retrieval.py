@@ -83,7 +83,7 @@ class EvidenceRetriever:
         deduped: list[EvidenceItem] = []
         for item in evidence:
             import hashlib
-            key = item.url_or_id or hashlib.md5((item.excerpt or item.source_title or "")[:200].encode('utf-8')).hexdigest()
+            key = item.url_or_id or hashlib.sha256((item.excerpt or item.source_title or "")[:200].encode('utf-8')).hexdigest()[:32]
             key = key.strip().lower()
             if key in seen:
                 continue
